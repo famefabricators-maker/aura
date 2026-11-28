@@ -19,6 +19,34 @@ else {
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
 [WyspaWin]::Init()
 
+# --- glosnosc w samej aplikacji Spotify (jej wlasny suwak przez dostepnosc Windows / UI Automation) ---
+# Mikser Windows i suwak w Spotify to dwa osobne kanaly; suwak na wyspie ma ruszac tym w Spotify.
+# Chromium (Spotify) buduje drzewo dostepnosci dopiero po pierwszym pytaniu, wiec szukamy do 3 razy.
+$script:uiaOk = $false
+try { Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes; $script:uiaOk = $true } catch {}
+$script:spRv = $null; $script:spHwnd = [IntPtr]::Zero
+function Get-SpotifyVolume {
+  if (-not $script:uiaOk) { return $null }
+  $p = Get-Process Spotify -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero } | Select-Object -First 1
+  if (-not $p) { $script:spRv = $null; return $null } # Spotify schowany w zasobniku: bez okna nie ma suwaka
+  if ($script:spRv -and $script:spHwnd -eq $p.MainWindowHandle) { try { $null = $script:spRv.Current.Value; return $script:spRv } catch { $script:spRv = $null } }
+  try {
+    $root = [System.Windows.Automation.AutomationElement]::FromHandle($p.MainWindowHandle)
+    $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Slider)
+    for ($i = 0; $i -lt 3; $i++) {
+      foreach ($s in $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cond)) {
+        $rv = $null
+        # suwak glosnosci: zakres 0-1 (postep utworu ma zakres w ms, panel nawigacji w px)
+        if ($s.TryGetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern, [ref]$rv) -and $rv.Current.Maximum -le 1.0001 -and $rv.Current.Minimum -ge 0 -and -not $rv.Current.IsReadOnly) {
+          $script:spRv = $rv; $script:spHwnd = $p.MainWindowHandle; return $rv
+        }
+      }
+      Start-Sleep -Milliseconds 300
+    }
+  } catch {}
+  return $null
+}
+
 function Out-Line($obj) {
   [Console]::Out.WriteLine(($obj | ConvertTo-Json -Compress -Depth 4))
   [Console]::Out.Flush()
@@ -167,8 +195,16 @@ function Handle($line) {
     'brightget' { Out-Line (@{ t = 'bright' } + (Get-Bright)) }
     'stats' { Out-Line (@{ t = 'net' } + (Get-Net)) }
     'ownpid' { $script:ownPid = [int]$m.pid }
-    'appvol' { $v = [WyspaAudio]::AppVolume([string]$m.proc); Out-Line @{ t = 'appvol'; id = [string]$m.id; v = $v } }
-    'appvolset' { [void][WyspaAudio]::SetAppVolume([string]$m.proc, [float]$m.level) }
+    'appvol' {
+      $sp = if ([string]$m.proc -eq 'Spotify') { Get-SpotifyVolume } else { $null }
+      if ($sp) { $v = $sp.Current.Value.ToString([Globalization.CultureInfo]::InvariantCulture) + '|0'; Out-Line @{ t = 'appvol'; id = [string]$m.id; v = $v; src = 'app' } }
+      else { $v = [WyspaAudio]::AppVolume([string]$m.proc); Out-Line @{ t = 'appvol'; id = [string]$m.id; v = $v; src = 'mixer' } }
+    }
+    'appvolset' {
+      $sp = if ([string]$m.proc -eq 'Spotify') { Get-SpotifyVolume } else { $null }
+      if ($sp) { try { $sp.SetValue([double]$m.level) } catch { $script:spRv = $null; [void][WyspaAudio]::SetAppVolume([string]$m.proc, [float]$m.level) } }
+      else { [void][WyspaAudio]::SetAppVolume([string]$m.proc, [float]$m.level) }
+    }
     'focusapp' { Out-Line @{ t = 'focusapp'; ok = [WyspaFocus]::FocusApp([string]$m.proc, [string]$m.hint); id = [string]$m.id } }
     'devbat' { if ([bool]$m.on) { [WyspaDevBattery]::Enabled = $true; [WyspaDevBattery]::Start(); [WyspaDevBattery]::Refresh() } else { [WyspaDevBattery]::Enabled = $false; $script:devBatVer = -1; Out-Line @{ t = 'devbat'; list = @() } } }
     'edge' { $script:edgeBottom = [bool]$m.bottom; $script:lastCov = -1 }

@@ -180,6 +180,7 @@ const mVol = $('#mVol');
 // głośność: podczas przeciągania suwak słucha tylko myszy (komunikaty z systemu go nie cofają),
 // a do systemu idzie najwyżej co 30 ms ostatnia wartość
 let volDrag = false, volT = 0, volPending = null, volTimer = null;
+const wheelHold = { sys: 0, app: 0 }; // po kółku chwilę nie nadpisujemy suwaka starą wartością z systemu
 function sendVolume(v) {
   volPending = v;
   const now = performance.now();
@@ -190,7 +191,7 @@ window.sendVolume = sendVolume;
 function renderVol() {
   const v = st.vol; if (!v) return;
   const pct = Math.round((v.mute ? 0 : v.level) * 100);
-  if (!volDrag) { mVol.value = pct; mVol.style.setProperty('--v', pct + '%'); $('#mVolPct').textContent = pct + '%'; }
+  if (!volDrag && Date.now() > wheelHold.sys) { mVol.value = pct; mVol.style.setProperty('--v', pct + '%'); $('#mVolPct').textContent = pct + '%'; }
   setIco('#mVolIco', v.mute || pct === 0 ? 'volMute' : 'vol'); renderVSliders();
 }
 mVol.addEventListener('pointerdown', () => { volDrag = true; W.send('hold', true); });
@@ -218,12 +219,32 @@ function renderAppVol() {
   const ic = appIcons[st.media.app], box = $('#mAppIco');
   if (ic) { if (box.dataset.src !== ic) { box.dataset.src = ic; box.innerHTML = ''; const img = new Image(); img.src = ic; img.alt = ''; box.append(img); } }
   else if (box.dataset.src !== 'ico') { box.dataset.src = 'ico'; box.innerHTML = I.svg('music'); }
-  $('#mAppVolBox').title = L(`Głośność: ${prettyApp(st.media.app)} (tylko ta aplikacja)`, `Volume: ${prettyApp(st.media.app)} (this app only)`);
+  // Spotify na Windowsie: suwak w samej aplikacji przyjmuje kroki co 10% — suwak na wyspie tak samo, żeby nie skakał
+  const inApp = appVol.src === 'app', step = inApp && W.platform !== 'darwin' && /spotify/i.test(st.media.app || '') ? 10 : 1;
+  if (mApp.step !== String(step)) mApp.step = String(step);
+  $('#mAppVolBox').title = inApp ? L(`Głośność w aplikacji ${prettyApp(st.media.app)} (ten sam suwak co w niej)`, `Volume in ${prettyApp(st.media.app)} (the same slider as in the app)`)
+    : L(`Głośność: ${prettyApp(st.media.app)} (tylko ta aplikacja, w mikserze Windows)`, `Volume: ${prettyApp(st.media.app)} (this app only, in the Windows mixer)`);
 }
-W.on('appvol', v => { if (v && st.media && v.id && v.id !== st.media.app) return; if (appDrag) return; appVol = v; renderAppVol(); });
+W.on('appvol', v => { if (v && st.media && v.id && v.id !== st.media.app) return; if (appDrag || Date.now() < wheelHold.app) return; appVol = v; renderAppVol(); });
 mApp.addEventListener('pointerdown', () => { appDrag = true; W.send('hold', true); });
 addEventListener('pointerup', () => { if (appDrag) { appDrag = false; W.send('hold', false); setTimeout(appVolTick, 500); } });
 mApp.oninput = () => { mApp.style.setProperty('--v', mApp.value + '%'); $('#mAppPct').textContent = mApp.value + '%'; if (appVol) appVol = { ...appVol, level: mApp.value / 100, mute: false }; sendAppVol(mApp.value / 100); };
+// Kółko myszy nad suwakami: zawsze w górę głośniej, w dół ciszej — jak każdy suwak (bez „Odwróconego przewijania”,
+// które dotyczy pigułki i paska kart).
+// System co 2%, aplikacja co krok suwaka (Spotify 10%, inne 5%).
+function wheelDir(e) { const d = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : -e.deltaX; if (!d) return 0; return d < 0 ? 1 : -1; }
+$('#mVol').parentElement.addEventListener('wheel', e => {
+  e.preventDefault(); e.stopPropagation(); const dir = wheelDir(e); if (!dir) return;
+  wheelHold.sys = Date.now() + 700;
+  const v = Math.max(0, Math.min(100, Number(mVol.value) + dir * 2));
+  mVol.value = v; mVol.style.setProperty('--v', v + '%'); $('#mVolPct').textContent = v + '%'; sendVolume(v / 100);
+}, { passive: false });
+$('#mAppVolBox').addEventListener('wheel', e => {
+  e.preventDefault(); e.stopPropagation(); const dir = wheelDir(e); if (!dir || !appVol) return;
+  wheelHold.app = Date.now() + 900;
+  const step = Number(mApp.step) > 1 ? Number(mApp.step) : 5, v = Math.max(0, Math.min(100, Math.round((Number(mApp.value) + dir * step) / step) * step));
+  mApp.value = v; mApp.style.setProperty('--v', v + '%'); $('#mAppPct').textContent = v + '%'; appVol = { ...appVol, level: v / 100, mute: false }; sendAppVol(v / 100);
+}, { passive: false });
 // odczyt przy otwarciu karty muzyki, przy zmianie aplikacji i co 3 s, póki karta muzyki jest otwarta
 // (zmiany suwakiem w samej aplikacji albo w Mikserze głośności)
 function appVolTick() { if (st.open && st.tab === 'music' && st.media && st.media.has && !appDrag) W.send('appvol-get'); }

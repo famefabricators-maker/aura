@@ -441,13 +441,13 @@ function appVolGet() {
   if (IS_MAC) {
     const a = macVolApp(m.app); if (!a) return send('appvol', null);
     execFile('/usr/bin/osascript', ['-e', `tell application "${a}" to sound volume`], { timeout: 3000 }, (e, out) => {
-      const v = parseInt(out, 10); send('appvol', e || !Number.isFinite(v) ? null : { id: m.app, level: v / 100, mute: false });
+      const v = parseInt(out, 10); send('appvol', e || !Number.isFinite(v) ? null : { id: m.app, level: v / 100, mute: false, src: 'app' });
     });
     return;
   }
   helper.send({ c: 'appvol', proc: mediaProcName(m.app), id: m.app });
 }
-helper.on('appvol', r => { const [lv, mu] = String(r.v || '').split('|'); send('appvol', r.v ? { id: r.id, level: Number(lv), mute: mu === '1' } : null); });
+helper.on('appvol', r => { const [lv, mu] = String(r.v || '').split('|'); send('appvol', r.v ? { id: r.id, level: Number(lv), mute: mu === '1', src: r.src || 'mixer' } : null); }); // src: app = suwak w samej aplikacji (Spotify), mixer = mikser Windows
 ipcMain.on('appvol-get', appVolGet);
 ipcMain.on('app-volume', (_, level) => {
   const m = sys.media; if (!m || !m.app) return;
