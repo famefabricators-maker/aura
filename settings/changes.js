@@ -2,6 +2,19 @@
    Nowa wersja = nowy wpis NA GÓRZE, po polsku i po angielsku. */
 window.AURA_CHANGES = [
   {
+    v: '2.2.17', date: '2026-12-01',
+    pl: [
+      'Nowe minimalistyczne widżety: „Pogoda w skrócie” (dziś cieplej czy zimniej niż wczoraj, rano/południe/wieczór/noc) i „Dzień w skrócie” (data i dzisiejsze wydarzenia). Włączysz je prawym przyciskiem na karcie Widżety.',
+      'Pasek zadań wysuwa się także nad zmaksymalizowaną przeglądarką (wcześniej Windows chował go pod nią).',
+      'Kółko myszy nad suwakami głośności w karcie muzyki: w górę głośniej, w dół ciszej.',
+    ],
+    en: [
+      'New minimalist widgets: “Weather at a glance” (warmer or colder than yesterday, morning/noon/evening/night) and “Day at a glance” (the date and today’s events). Turn them on by right-clicking the Widgets card.',
+      'The taskbar now slides up over a maximised browser too (before, Windows hid it underneath).',
+      'Mouse wheel over the volume sliders on the music card: up is louder, down is quieter.',
+    ],
+  },
+  {
     v: '2.2.16', date: '2026-11-28',
     pl: ['Pasek zadań klika także po hibernacji: gdy Windows „zgubi” naciśnięcie przycisku, pasek i tak wykona kliknięcie albo otworzy menu.'],
     en: ['The taskbar clicks after hibernation too: when Windows “loses” the button press, the bar still performs the click or opens the menu.'],
