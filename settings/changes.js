@@ -2,6 +2,11 @@
    Nowa wersja = nowy wpis NA GÓRZE, po polsku i po angielsku. */
 window.AURA_CHANGES = [
   {
+    v: '2.2.18', date: '2026-12-04',
+    pl: ['Pasek zadań nie znika nad przeglądarką rozciągniętą na cały ekran — Aura brała ją za grę na pełnym ekranie i wyłączała pasek.'],
+    en: ['The taskbar no longer disappears over a browser stretched to the full screen — Aura mistook it for a full-screen game and switched the bar off.'],
+  },
+  {
     v: '2.2.17', date: '2026-12-01',
     pl: [
       'Nowe minimalistyczne widżety: „Pogoda w skrócie” (dziś cieplej czy zimniej niż wczoraj, rano/południe/wieczór/noc) i „Dzień w skrócie” (data i dzisiejsze wydarzenia). Włączysz je prawym przyciskiem na karcie Widżety.',
