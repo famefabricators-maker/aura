@@ -69,9 +69,10 @@ public static class WyspaWin {
     GetClassName(h, sb, 256);
     string c = sb.ToString();
     if (c == "Progman" || c == "WorkerW" || c == "Shell_TrayWnd" || c == "Shell_SecondaryTrayWnd") return false;
-    // zwykłe zmaksymalizowane okno (z paskiem tytułu) to nie pełny ekran — gdy pasek Windows jest schowany, też zajmuje
-    // cały monitor. Gry „pełny ekran bez ramki” bywają zmaksymalizowane, ale nie mają paska tytułu — to pełny ekran.
-    if (IsZoomed(h) && (GetWindowLongW(h, -16) & 0x00C00000) == 0x00C00000) return false;
+    // okno z paskiem tytułu to nigdy nie pełny ekran — zmaksymalizowane albo po prostu rozciągnięte na cały monitor
+    // (np. przeglądarka, gdy pasek Windows jest schowany; wtedy Aura chowała swój pasek jak nad grą). Gry „pełny ekran
+    // bez ramki” i film po F11 w przeglądarce nie mają paska tytułu — to pełny ekran.
+    if ((GetWindowLongW(h, -16) & 0x00C00000) == 0x00C00000) return false;
     RECT r;
     if (!GetWindowRect(h, out r)) return false;
     IntPtr m = MonitorFromWindow(h, 2);
