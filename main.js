@@ -1182,9 +1182,15 @@ ipcMain.handle('launch-pick', async (_, i) => {
   applySettings({ launchApps: list });
   return list;
 });
+// Skrót .lnk do aplikacji ze Sklepu (explorer shell:AppsFolder\…) daje ogólną ikonę — bierzemy tę zapisaną w skrócie.
+const iconSrc = p => {
+  if (process.platform !== 'win32' || !/\.lnk$/i.test(p)) return p;
+  try { const l = shell.readShortcutLink(p); if (l.icon && !l.iconIndex && /\.(exe|ico)$/i.test(l.icon) && fs.existsSync(l.icon)) return l.icon; } catch {}
+  return p;
+};
 const launchInfo = () => Promise.all(S().launchApps.map(async p => {
   if (!p || !fs.existsSync(p)) return null;
-  let icon = null; try { const ic = await fileIcon(p); if (!ic.isEmpty()) icon = ic.toDataURL(); } catch {}
+  let icon = null; try { const ic = await fileIcon(iconSrc(p)); if (!ic.isEmpty()) icon = ic.toDataURL(); } catch {}
   return { path: p, name: path.basename(p).replace(/\.(lnk|exe|url)$/i, ''), icon };
 }));
 ipcMain.handle('launch-info', launchInfo);
