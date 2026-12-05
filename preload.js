@@ -2,7 +2,7 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 const INVOKE = ['init', 'clip-text', 'mem-top', 'settings-get', 'settings-set', 'files-add', 'file-remove', 'files-clear', 'phone-start',
-  'notices', 'agents', 'reminders', 'reminder-add', 'reminder-remove', 'rec-start', 'launch-pick', 'launch-info',
+  'notices', 'agents', 'reminders', 'reminder-add', 'reminder-remove', 'rec-start', 'launch-pick', 'launch-menu', 'launch-info',
   'weather-city', 'notes', 'claude-status', 'claude-connect', 'hotkey-errors', 'sys', 'win-accent', 'calendar', 'obs-local', 'obs-state', 'app-icon', 'settings-pos',
   'chat-recent', 'chat-state', 'wallpaper-state', 'wallpaper-pick', 'deck-state', 'deck-start', 'update-state', 'update-check', 'dock-state', 'codex-status', 'codex-connect'];
 const SEND = ['dock-eaten', 'whatsnew-seen', 'media-app', 'appvol-get', 'app-volume', 'open-settings', 'welcome-done', 'preview-rect', 'preview-open', 'settings-titlebar', 'hotkeys-pause', 'media', 'seek', 'volume', 'mute', 'mic-toggle',

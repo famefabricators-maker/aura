@@ -747,7 +747,7 @@ async function renderSlots() {
   const info = await W.invoke('launch-info'); const box = $('#lSlots'); box.textContent = '';
   info.forEach((a, i) => {
     const b = el('button', 'slot' + (a ? ' has' : ''));
-    if (a) { if (a.icon) { const img = el('img'); img.src = a.icon; img.alt = ''; b.append(img); } b.append(txt('span', '', a.name)); b.title = a.path + L('\nPrawy przycisk: zmień', '\nRight-click: change'); b.onclick = () => W.send('launch', i); b.oncontextmenu = async e => { e.preventDefault(); await W.invoke('launch-pick', i); renderSlots(); }; }
+    if (a) { if (a.icon) { const img = el('img'); img.src = a.icon; img.alt = ''; b.append(img); } b.append(txt('span', '', a.name)); b.title = a.path + L('\nPrawy przycisk: zmień lub usuń', '\nRight-click: change or remove'); b.onclick = () => W.send('launch', i); b.oncontextmenu = async e => { e.preventDefault(); W.send('hold', true); try { if (await W.invoke('launch-menu', i)) renderSlots(); } finally { W.send('hold', false); } }; }
     else { b.append(el('span', 'ico', I.svg('plus'))); b.append(txt('span', '', L('Dodaj', 'Add'))); b.onclick = async () => { await W.invoke('launch-pick', i); renderSlots(); }; }
     box.append(b);
   });

@@ -1172,7 +1172,7 @@ ipcMain.on('rec-stop', async () => {
 });
 
 // ---------- launcher ----------
-ipcMain.handle('launch-pick', async (_, i) => {
+const launchPick = async i => {
   const r = await dialog.showOpenDialog(settingsWin || island, {
     title: L('Wybierz aplikację lub plik', 'Choose an app or file'), defaultPath: path.join(process.env.APPDATA || '', 'Microsoft', 'Windows', 'Start Menu', 'Programs'),
     properties: ['openFile'], filters: [{ name: L('Aplikacje i skróty', 'Apps and shortcuts'), extensions: ['exe', 'lnk', 'url', 'bat', 'cmd'] }, { name: L('Wszystko', 'All files'), extensions: ['*'] }],
@@ -1181,16 +1181,56 @@ ipcMain.handle('launch-pick', async (_, i) => {
   const list = [...S().launchApps]; list[i] = r.filePaths[0];
   applySettings({ launchApps: list });
   return list;
-});
-// Skrót .lnk do aplikacji ze Sklepu (explorer shell:AppsFolder\…) daje ogólną ikonę — bierzemy tę zapisaną w skrócie.
-const iconSrc = p => {
-  if (process.platform !== 'win32' || !/\.lnk$/i.test(p)) return p;
-  try { const l = shell.readShortcutLink(p); if (l.icon && !l.iconIndex && /\.(exe|ico)$/i.test(l.icon) && fs.existsSync(l.icon)) return l.icon; } catch {}
-  return p;
+};
+ipcMain.handle('launch-pick', (_, i) => launchPick(i));
+// Prawy przycisk na zajętym slocie: zmień albo usuń.
+ipcMain.handle('launch-menu', (e, i) => new Promise(res => {
+  let chosen = false;
+  Menu.buildFromTemplate([
+    { label: L('Zmień…', 'Change…'), click: async () => { chosen = true; res(await launchPick(i)); } },
+    { label: L('Usuń z launchera', 'Remove from launcher'), click: () => { chosen = true; const list = [...S().launchApps]; list[i] = ''; applySettings({ launchApps: list }); res(list); } },
+  ]).popup({ window: BrowserWindow.fromWebContents(e.sender) || undefined, callback: () => setTimeout(() => { if (!chosen) res(null); }, 300) });
+}));
+// Aplikacje ze Sklepu: logo z paczki (AppxManifest), bo ich exe/skrót często ma ogólną ikonę.
+const storeLogos = new Map();
+const storeLogo = (pfn, appId) => {
+  const k = pfn + '!' + appId;
+  if (!storeLogos.has(k)) storeLogos.set(k, new Promise(res => {
+    if (!/^[\w.-]+$/.test(pfn)) return res(null);
+    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `(Get-AppxPackage | Where-Object PackageFamilyName -eq '${pfn}' | Select-Object -First 1).InstallLocation`], { windowsHide: true, timeout: 15000 }, (err, out) => {
+      try {
+        const dir = String(out || '').trim(); if (err || !dir) return res(null);
+        const man = fs.readFileSync(path.join(dir, 'AppxManifest.xml'), 'utf8');
+        const blocks = man.split(/<Application\b/).slice(1);
+        const blk = blocks.find(b => new RegExp(`^[^>]*\\sId="${appId.replace(/[^\w.-]/g, '')}"`).test(b)) || blocks[0] || '';
+        const m = /Square44x44Logo="([^"]+)"/.exec(blk); if (!m) return res(null);
+        const base = path.join(dir, m[1].replace(/\.png$/i, '')), folder = path.dirname(base), stem = path.basename(base).toLowerCase();
+        const files = fs.readdirSync(folder);
+        const sized = files.map(f => { const t = new RegExp(`^${stem.replace(/\./g, '\\.')}\\.targetsize-(\\d+)_altform-unplated\\.png$`, 'i').exec(f); return t && { f, n: +t[1] }; }).filter(Boolean).sort((a, b) => b.n - a.n);
+        const pick = sized[0]?.f || files.find(f => f.toLowerCase() === stem + '.scale-200.png') || files.find(f => f.toLowerCase() === stem + '.png');
+        res(pick ? path.join(folder, pick) : null);
+      } catch { res(null); }
+    });
+  }));
+  return storeLogos.get(k);
+};
+const launchIcon = async p => {
+  if (process.platform === 'win32' && /\.url$/i.test(p)) {
+    try { const m = /^IconFile=(.+)$/mi.exec(fs.readFileSync(p, 'utf8')); const f = m && m[1].trim(); if (f && fs.existsSync(f)) return fileIcon(f); } catch {}
+  }
+  if (process.platform === 'win32' && /\.lnk$/i.test(p)) {
+    try {
+      const l = shell.readShortcutLink(p);
+      const am = /shell:AppsFolder\\([^!\s"]+)!([^\s"]+)/i.exec(`${l.target} ${l.args || ''}`);
+      if (am) { const logo = await storeLogo(am[1], am[2]); const img = logo ? nativeImage.createFromPath(logo) : null; if (img && !img.isEmpty()) return img.resize({ width: 64, height: 64, quality: 'best' }); }
+      if (l.icon && !l.iconIndex && /\.(exe|ico)$/i.test(l.icon) && fs.existsSync(l.icon)) return fileIcon(l.icon);
+    } catch {}
+  }
+  return fileIcon(p);
 };
 const launchInfo = () => Promise.all(S().launchApps.map(async p => {
   if (!p || !fs.existsSync(p)) return null;
-  let icon = null; try { const ic = await fileIcon(iconSrc(p)); if (!ic.isEmpty()) icon = ic.toDataURL(); } catch {}
+  let icon = null; try { const ic = await launchIcon(p); if (!ic.isEmpty()) icon = ic.toDataURL(); } catch {}
   return { path: p, name: path.basename(p).replace(/\.(lnk|exe|url)$/i, ''), icon };
 }));
 ipcMain.handle('launch-info', launchInfo);
