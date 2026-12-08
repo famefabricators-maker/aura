@@ -487,10 +487,13 @@ helper.on('clip', m => { clearTimeout(clipTimer); clipTimer = setTimeout(() => o
 helper.on('vol', m => {
   const prev = sys.vol; sys.vol = m; send('vol', m);
   if (prev && prev.id !== m.id && S().hudDevice) send('hud', { kind: 'device', text: m.name });
-  else if (prev && (Math.abs(prev.level - m.level) > 0.004 || prev.mute !== m.mute) && S().hudVolume && Date.now() - lastKeyHud > 2500) send('hud', { kind: 'volume', level: m.level, mute: m.mute }); // po klawiszu (Mac) okienko już było
+  else if (prev && (Math.abs(prev.level - m.level) > 0.004 || prev.mute !== m.mute) && S().hudVolume && Date.now() - lastKeyHud > 2500 && macOwnHud()) send('hud', { kind: 'volume', level: m.level, mute: m.mute }); // po klawiszu (Mac) okienko już było
 });
 // macOS: klawisze głośności i jasności przechwytuje Aura — sama zmienia poziom i pokazuje swoje okienko zamiast systemowego
 let lastKeyHud = 0, keysRetry = null, keysAsked = false;
+// Mac bez przechwyconych klawiszy (brak zgody albo wyłączone): po klawiszu macOS pokazuje swoje okienko — okienko Aury
+// z odczytu poziomu byłoby drugie naraz (dwa paski głośności przy notchu). Wtedy zostaje samo systemowe.
+const macOwnHud = () => !IS_MAC || macNative().keysActive();
 function configureMacKeys() {
   if (!IS_MAC) return;
   clearTimeout(keysRetry);
@@ -500,7 +503,12 @@ function configureMacKeys() {
   const r = macNative().startKeys({ ask: !!store.data.welcomeDone && !keysAsked, volume: !!S().hudVolume, bright: !!S().hudBrightness, onHud: h => { lastKeyHud = Date.now(); send('hud', h); } });
   if (process.env.WYSPA_SHOT) console.log('wyspa: klawisze głośności/jasności:', r, macNative().error ? String(macNative().error) : '');
   if (r === 'brak-zgody') {
-    if (!keysAsked && store.data.welcomeDone) { keysAsked = true; addNotice({ kind: 'tool', title: L('Głośność i jasność na wyspie', 'Volume and brightness on the island'), body: L('Pozwól Aurze w Ustawieniach systemowych → Prywatność i ochrona → Dostępność, a okienko głośności i jasności pokaże się na wyspie zamiast systemowego.', 'Allow Aura in System Settings → Privacy & Security → Accessibility, and the volume and brightness popup will show on the island instead of the system one.') }); }
+    // Aura nie ma podpisu Apple: po każdej aktualizacji macOS traktuje ją jak nowy program i stara zgoda (dalej
+    // „włączona” na liście) przestaje działać. Przypomnienie raz na wersję, klik otwiera właściwy panel.
+    if (!keysAsked && store.data.welcomeDone && store.data.keysAskedVer !== app.getVersion()) {
+      keysAsked = true; store.data.keysAskedVer = app.getVersion(); store.saveData();
+      addNotice({ kind: 'access', title: L('Głośność i jasność na wyspie', 'Volume and brightness on the island'), body: L('Kliknij i włącz Aurę w Dostępności. Jest już włączona? Po aktualizacji macOS nie widzi starej zgody: zaznacz Aurę, usuń ją przyciskiem „–” i dodaj ponownie.', 'Click and turn on Aura in Accessibility. Already on? After an update macOS ignores the old permission: select Aura, remove it with “–” and add it again.') });
+    }
     keysRetry = setTimeout(configureMacKeys, 5000); // zgoda dana w Ustawieniach: kran rusza sam, bez restartu
   }
 }
@@ -905,6 +913,7 @@ ipcMain.on('notices-clear', () => { store.data.notices = []; store.saveData(); s
 const RUNNABLE = /\.(exe|com|scr|pif|msi|msix|msp|appx|appxbundle|bat|cmd|ps1|psm1|psd1|vbs|vbe|js|jse|wsf|wsh|hta|lnk|url|reg|cpl|inf|jar|chm|scf|application|appref-ms|settingcontent-ms|library-ms|iso|img|vhd|vhdx|xll|docm|xlsm|pptm|dll|sys|gadget|msc)$/i;
 ipcMain.on('notice-open', (_, id) => {
   const n = (store.data.notices || []).find(x => x.id === id);
+  if (n && n.kind === 'access') { shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility'); return; } // Mac: zgoda „Dostępność”
   if (n && n.kind === 'web') { if (webWin && !webWin.isDestroyed()) { if (webWin.isMinimized()) webWin.restore(); webWin.show(); webWin.focus(); } return; } // powiadomienie ze strony: pokaż okno Web
   if (n && n.kind === 'app' && n.aumid) { execFile('explorer.exe', ['shell:AppsFolder\\' + n.aumid], () => {}); return; } // otwórz program, od którego było powiadomienie
   if (!n || !n.path || !fs.existsSync(n.path)) return;

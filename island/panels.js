@@ -333,7 +333,7 @@ function renderNotices() {
     const t = el('div', 'txt'); t.append(txt('b', '', n.title)); if (n.body) t.append(txt('span', '', n.body)); row.append(t);
     row.append(txt('span', 'when mono', st.S.noticeClockTime ? clock(new Date(n.ts)) : ago(n.ts)));
     const x = el('button', 'x', I.svg('x')); x.title = L('Usuń', 'Remove'); x.onclick = e => { e.stopPropagation(); W.send('notice-remove', n.id); }; row.append(x);
-    if (n.path) { row.style.cursor = 'pointer'; row.onclick = () => W.send('notice-open', n.id); }
+    if (n.path || n.kind === 'access') { row.style.cursor = 'pointer'; row.onclick = () => W.send('notice-open', n.id); }
     list.append(row);
   }
   $('#nEmpty').classList.toggle('on', !st.notices.length);
