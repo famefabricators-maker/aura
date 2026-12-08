@@ -2,6 +2,23 @@
    Nowa wersja = nowy wpis NA GÓRZE, po polsku i po angielsku. */
 window.AURA_CHANGES = [
   {
+    v: '2.2.19', date: '2026-12-09',
+    pl: [
+      'Szkło nie jest już czarne po hibernacji i uśpieniu — Aura sama bierze nowy obraz ekranu po wybudzeniu.',
+      'Launcher: aplikacje ze Sklepu (np. Spotify, Claude, ChatGPT) mają swoje prawdziwe logo. Prawy przycisk na aplikacji — „Zmień…” albo „Usuń z launchera”.',
+      'Pasek zadań: klik w ikonę przy zegarze uruchamia program także wtedy, gdy Windows podaje jego starą ścieżkę (np. Epic Games po aktualizacji).',
+      'Mac: już nie dwa okienka głośności naraz. Gdy macOS po aktualizacji przestanie uznawać zgodę „Dostępność”, Aura o tym przypomni — klik otwiera właściwe ustawienia.',
+      'Mac: w motywie szkła pod wyspą przy notchu nie ma już jasnej linii.',
+    ],
+    en: [
+      'Glass no longer turns black after hibernation or sleep — Aura grabs a fresh screen image after waking.',
+      'Launcher: Store apps (e.g. Spotify, Claude, ChatGPT) show their real logo. Right-click an app — “Change…” or “Remove from launcher”.',
+      'Taskbar: clicking an icon next to the clock starts the program even when Windows reports its old path (e.g. Epic Games after an update).',
+      'Mac: no more two volume popups at once. When macOS stops honouring the “Accessibility” permission after an update, Aura reminds you — the click opens the right settings.',
+      'Mac: with the glass theme there’s no longer a bright line under the island at the notch.',
+    ],
+  },
+  {
     v: '2.2.18', date: '2026-12-04',
     pl: ['Pasek zadań nie znika nad przeglądarką rozciągniętą na cały ekran — Aura brała ją za grę na pełnym ekranie i wyłączała pasek.'],
     en: ['The taskbar no longer disappears over a browser stretched to the full screen — Aura mistook it for a full-screen game and switched the bar off.'],
