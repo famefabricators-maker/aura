@@ -203,7 +203,9 @@ window.WyspaGL = (() => {
     // Mac z notchem, wyspa zwinięta: pas na wysokości wycięcia czysta, nieprzezroczysta czerń (bez szkła, obwódki i koloru
     // albumu), żeby skrzydełka zlewały się z notchem. Przy otwieraniu czerń znika (u_bandk → 0) — otwarta karta, baner
     // i szkło mają swój kolor aż do górnej krawędzi
-    if (u_band > 0.5 && u_bandk > 0.0) { float bk = (1.0 - smoothstep(u_band - 1.5, u_band + 0.5, pw.y)) * u_bandk; col = mix(col, vec3(0.0), bk); al = mix(al, 1.0, bk); }
+    // Czerń sięga do u_band + 0,5 px (z wygładzaniem): zwinięta wyspa ma dokładnie wysokość pasa i refleks na jej dolnym
+    // brzegu wypadał w przejściu czerni — przy notchu widać było jasne „podkreślenie” pod skrzydełkami
+    if (u_band > 0.5 && u_bandk > 0.0) { float bk = (1.0 - smoothstep(u_band + 0.5, u_band + 2.0, pw.y)) * u_bandk; col = mix(col, vec3(0.0), bk); al = mix(al, 1.0, bk); }
     o = vec4(col * aa * al, aa * al) + vec4(0.0, 0.0, 0.0, sh) * (1.0 - aa);
   }`;
 
