@@ -505,9 +505,10 @@ function configureMacKeys() {
   if (r === 'brak-zgody') {
     // Aura nie ma podpisu Apple: po każdej aktualizacji macOS traktuje ją jak nowy program i stara zgoda (dalej
     // „włączona” na liście) przestaje działać. Przypomnienie raz na wersję, klik otwiera właściwy panel.
-    if (!keysAsked && store.data.welcomeDone && store.data.keysAskedVer !== app.getVersion()) {
-      keysAsked = true; store.data.keysAskedVer = app.getVersion(); store.saveData();
-      addNotice({ kind: 'access', title: L('Głośność i jasność na wyspie', 'Volume and brightness on the island'), body: L('Kliknij i włącz Aurę w Dostępności. Jest już włączona? Po aktualizacji macOS nie widzi starej zgody: zaznacz Aurę, usuń ją przyciskiem „–” i dodaj ponownie.', 'Click and turn on Aura in Accessibility. Already on? After an update macOS ignores the old permission: select Aura, remove it with “–” and add it again.') });
+    // Systemowe okno o zgodę — raz na uruchomienie (nie przy każdej próbie co 5 s), przypomnienie na wyspie — raz na wersję.
+    if (!keysAsked && store.data.welcomeDone) {
+      keysAsked = true;
+      if (store.data.keysAskedVer !== app.getVersion()) { store.data.keysAskedVer = app.getVersion(); store.saveData(); addNotice({ kind: 'access', title: L('Głośność i jasność na wyspie', 'Volume and brightness on the island'), body: L('Kliknij i włącz Aurę w Dostępności. Jest już włączona? Po aktualizacji macOS nie widzi starej zgody: zaznacz Aurę, usuń ją przyciskiem „–” i dodaj ponownie.', 'Click and turn on Aura in Accessibility. Already on? After an update macOS ignores the old permission: select Aura, remove it with “–” and add it again.') }); }
     }
     keysRetry = setTimeout(configureMacKeys, 5000); // zgoda dana w Ustawieniach: kran rusza sam, bez restartu
   }
@@ -1215,13 +1216,13 @@ const storeLogo = (pfn, appId) => {
         const m = /Square44x44Logo="([^"]+)"/.exec(blk); if (!m) return res(null);
         const base = path.join(dir, m[1].replace(/\.png$/i, '')), folder = path.dirname(base), stem = path.basename(base).toLowerCase();
         const files = fs.readdirSync(folder);
-        const sized = files.map(f => { const t = new RegExp(`^${stem.replace(/\./g, '\\.')}\\.targetsize-(\\d+)_altform-unplated\\.png$`, 'i').exec(f); return t && { f, n: +t[1] }; }).filter(Boolean).sort((a, b) => b.n - a.n);
+        const sized = files.map(f => { const t = new RegExp(`^${stem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\.targetsize-(\\d+)_altform-unplated\\.png$`, 'i').exec(f); return t && { f, n: +t[1] }; }).filter(Boolean).sort((a, b) => b.n - a.n);
         const pick = sized[0]?.f || files.find(f => f.toLowerCase() === stem + '.scale-200.png') || files.find(f => f.toLowerCase() === stem + '.png');
         res(pick ? path.join(folder, pick) : null);
       } catch { res(null); }
     });
   }));
-  return storeLogos.get(k);
+  return storeLogos.get(k).then(r => { if (!r) storeLogos.delete(k); return r; }); // nieudane (np. PowerShell za wolny) — następnym razem od nowa
 };
 const launchIcon = async p => {
   if (process.platform === 'win32' && /\.url$/i.test(p)) {
