@@ -11,7 +11,7 @@ const SEND = ['dock-eaten', 'whatsnew-seen', 'media-app', 'appvol-get', 'app-vol
   'screenshot', 'snip', 'rec-chunk', 'rec-stop', 'launch', 'stats-on', 'weather-refresh', 'notes-set', 'rects', 'hold',
   'close-island', 'pin-open', 'web-open', 'web-pins', 'web-cmd',
   'chat-pin', 'chat-toggle', 'deck-stop', 'deck-forget', 'deck-reset', 'deck-answer', 'open-author', 'update-answer', 'dock-hover', 'dock-click', 'dock-menu', 'dock-key', 'focus-state', 'dock-tray', 'dock-tray-menu', 'dock-width', 'dock-np', 'file-menu', 'widgets-menu', 'agent-answer', 'ai-usage-refresh'];
-const ON = ['appvol', 'open', 'settings', 'screen', 'media', 'thumb', 'vol', 'mic', 'hud', 'inuse', 'bright', 'power', 'radios', 'devices',
+const ON = ['wake', 'appvol', 'open', 'settings', 'screen', 'media', 'thumb', 'vol', 'mic', 'hud', 'inuse', 'bright', 'power', 'radios', 'devices',
   'clips', 'files', 'phone', 'notices', 'banner', 'agents', 'reminders', 'reminder-fire', 'stats', 'weather', 'lyrics',
   'focus-toggle', 'record-toggle', 'hotkey-errors', 'goto', 'calendar', 'game', 'obs', 'web-info', 'covered', 'app-icon', 'cursor', 'settings-pos', 'settings-focus',
   'chat', 'chat-state', 'wallpaper', 'deck', 'deck-pair', 'capture', 'capture-since', 'airdrop-state', 'drag-pick', 'drag-drop', 'devbat', 'preview-open','update-state', 'update-alert', 'dock', 'goto-tab', 'download', 'agent-ask', 'agent-ask-done', 'ai-usage'];

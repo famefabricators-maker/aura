@@ -420,7 +420,18 @@ function vizLoop() {
 vizKick();
 
 // ---------- przechwytywanie ekranu: szkło + dźwięk ----------
-let capStream = null, capVideo = null, capWanted = '', capApplied = '';
+let capStream = null, capVideo = null, capWanted = '', capApplied = '', capCtx = null, capRetry = 0;
+// Po hibernacji / uśpieniu / zmianie ekranu Windows kończy przechwytywanie (ścieżka „ended”) — szkło zostawało czarne.
+// Wtedy zaczynamy od nowa; gdy system jeszcze nie oddaje obrazu (tuż po wybudzeniu), ponawiamy co kilka sekund.
+function restartCapture() {
+  if (capStream) capStream.getTracks().forEach(t => t.stop());
+  capStream = null; capWanted = ''; capApplied = '';
+  if (capVideo) { capVideo.remove(); capVideo = null; WyspaGL.setVideo(null); }
+  if (capCtx) { capCtx.close().catch(() => {}); capCtx = null; analyser = null; }
+  ensureCapture();
+}
+// wybudzenie: obraz potrafi zostać „żywy”, ale zamrożony — przy szkle zawsze bierzemy świeży strumień
+W.on('wake', () => { if (T.surface(st.S.surface).glass && !st.S.glassInShots) restartCapture(); });
 // szerokość obrazu ekranu: 1280 px wystarcza do rozmycia; przy prawie przezroczystym szkle 1920 (bez mydła)
 // mocne rozmycie nie potrzebuje ostrego obrazu: mniejszy obraz = mniej pamięci i pracy (domyślne 50% → 960 px)
 const capWidth = () => { const b = st.S.glassBlur ?? 50; return Math.min((st.screen && st.screen.w) || 1920, b < 12 ? 1920 : b < 35 ? 1280 : 960); };
@@ -467,10 +478,12 @@ async function ensureCapture() {
       // obraz pomniejszony i najwyżej 30 kl/s (a mniej, gdy wyspa zwinięta) — pełne 4K 60 razy na sekundę zjadało
       // ok. 1,5 rdzenia przy przeciąganiu okien i ekran przestawał być płynny; rozmycie i tak nie potrzebuje ostrości
       capStream = await navigator.mediaDevices.getDisplayMedia({ video: capConstraints(), audio: !isMac() });
-      capApplied = '';
+      capApplied = ''; capRetry = 0;
+      const mine = capStream;
+      capStream.getTracks().forEach(t => t.addEventListener('ended', () => { if (capStream === mine) setTimeout(() => capStream === mine && restartCapture(), 1500); }));
       const at = capStream.getAudioTracks()[0];
       if (at) {
-        const ctx = new AudioContext();
+        const ctx = capCtx = new AudioContext();
         const src = ctx.createMediaStreamSource(new MediaStream([at]));
         analyser = ctx.createAnalyser(); analyser.fftSize = 256; analyser.smoothingTimeConstant = 0.72;
         freq = new Uint8Array(analyser.frequencyBinCount);
@@ -503,7 +516,10 @@ async function ensureCapture() {
       if (capVideo) { capVideo.remove(); capVideo = null; WyspaGL.setVideo(null); }
       if (vt) { vt.stop(); capStream.removeTrack(vt); }
     }
-  } catch (e) { console.warn('capture', e); }
+  } catch (e) {
+    console.warn('capture', e);
+    if (!capStream && capRetry < 20) { capRetry++; capWanted = ''; setTimeout(ensureCapture, 3000); }
+  }
   kick();
 }
 // po wyłączeniu szkła i ponownym włączeniu potrzebny jest nowy strumień wideo
