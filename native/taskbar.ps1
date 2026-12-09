@@ -112,6 +112,7 @@ try {
       $w = ''; try { $w = [AuraTaskbar]::Windows($ownPid) } catch {}
       if ($w -ne $last) { $last = $w; Out-Line @{ t = 'windows'; list = $w } }
       if ($tick % 30 -eq 0) { try { [AuraTaskbar]::Hide() } catch {} }  # np. po restarcie Eksploratora
+      try { [void][AuraTaskbar]::OverflowGuard() } catch {}  # zawieszone okienko ukrytych ikon Windowsa
     }
     if ($tick % 20 -eq 0) {  # zasobnik co ~3 s
       try {

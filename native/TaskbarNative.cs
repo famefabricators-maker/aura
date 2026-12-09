@@ -54,6 +54,19 @@ public static class AuraTaskbar {
     var d = Bar(); d.lParam = (IntPtr)ABS_AUTOHIDE; SHAppBarMessage(ABM_SETSTATE, ref d); // obszar roboczy = cały ekran
     foreach (var h in Trays()) ShowWindow(h, 0);                                       // i nie wyskakuje przy dolnej krawędzi
   }
+  // Okienko ukrytych ikon Windowsa (Win+B, Enter) przy schowanym pasku Windows potrafiło zawisnąć na ekranie.
+  // Gdy od ok. 3 s fokus jest na zwykłym oknie, a ono dalej widoczne — chowamy je (potem otwiera się normalnie, sprawdzone).
+  // Menu podręczne ikony (#32768) i ukryte okna programów (ich menu) nie liczą się jako „kliknięcie obok”.
+  static int flyAway = 0;
+  public static bool OverflowGuard() {
+    IntPtr f = FindWindow("TopLevelWindowForOverflowXamlIsland", null);
+    if (f == IntPtr.Zero || !IsWindowVisible(f)) { flyAway = 0; return false; }
+    IntPtr fg = GetForegroundWindow();
+    var cls = new StringBuilder(64); if (fg != IntPtr.Zero) GetClassName(fg, cls, 64);
+    if (fg == f || fg == IntPtr.Zero || !IsWindowVisible(fg) || cls.ToString() == "#32768") { flyAway = 0; return false; }
+    if (++flyAway < 6) return false;
+    flyAway = 0; ShowWindow(f, 0); return true;
+  }
   public static void Restore(int state) {
     foreach (var h in Trays()) ShowWindow(h, 5);
     if (state >= 0) { var d = Bar(); d.lParam = (IntPtr)state; SHAppBarMessage(ABM_SETSTATE, ref d); }
