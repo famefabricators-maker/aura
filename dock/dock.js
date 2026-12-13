@@ -4,7 +4,13 @@ const $ = s => document.querySelector(s);
 const dock = $('#dock'), apps = $('#apps');
 let S = { items: [], size: 1.4, magnify: true }, h12 = false;
 
-$('#start').innerHTML = '<span class="logo"></span>';
+// przycisk Start: logo Aury (litera A z fioletową belką, jak ikona aplikacji) albo logo Windows (do wyboru w ustawieniach)
+const START_ICON = {
+  aura: '<svg class="logo-aura" viewBox="240 228 544 553" aria-hidden="true"><path fill="currentColor" d="M367 518 489 251q23-30 46 0l122 267H545l-33-73-33 73z"/><rect x="291" y="549" width="442" height="83" rx="41.5" fill="#b49cff"/><path fill="currentColor" d="M299 663h111l-50 110H248zm315 0h111l50 110H663z"/></svg>',
+  windows: '<svg class="logo-win" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4cc2ff" d="M2 2h9.5v9.5H2zm10.5 0H22v9.5h-9.5zM2 12.5h9.5V22H2zm10.5 0H22V22h-9.5z"/></svg>',
+};
+function setStartIcon(kind) { const k = START_ICON[kind] ? kind : 'aura'; const b = $('#start'); if (b.dataset.icon !== k) { b.dataset.icon = k; b.innerHTML = START_ICON[k]; } }
+setStartIcon('aura');
 $('#qs').innerHTML = I.svg('wifi');
 $('#npIco').innerHTML = I.svg('music');
 $('#fcIco').innerHTML = I.svg('focus');
@@ -116,7 +122,7 @@ function unmagnify() { for (const a of apps.children) { a.classList.remove('mag'
 apps.addEventListener('mousemove', e => magnify(e.clientX));
 apps.addEventListener('mouseleave', unmagnify);
 
-W.on('dock', st => { S = st; render(); });
+W.on('dock', st => { S = st; setStartIcon(st.startIcon); render(); });
 // szerokość paska — żeby wiedzieć, kiedy okno na niego nachodzi
 new ResizeObserver(() => W.send('dock-width', Math.round(dock.getBoundingClientRect().width))).observe(dock);
 W.invoke('dock-state').then(st => { if (st) { S = st; render(); } });
