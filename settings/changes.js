@@ -2,6 +2,19 @@
    Nowa wersja = nowy wpis NA GÓRZE, po polsku i po angielsku. */
 window.AURA_CHANGES = [
   {
+    v: '2.2.20', date: '2026-12-14',
+    pl: [
+      'Motyw szkła: równe, czyste rogi na wyspie (także gdy gra muzyka) i na pasku zadań — bez kolorowych zadziorów i dziwnych zawirowań.',
+      'Pasek zadań: na przycisku Start jest logo Aury. Wolisz logo Windows? Ustawienia → Pasek zadań → Przycisk Start.',
+      'Pasek zadań: okienko ukrytych ikon Windowsa (strzałka przy zegarze) nie zawiesza się już na ekranie — samo się chowa, gdy przejdziesz do innego okna.',
+    ],
+    en: [
+      'Glass theme: smooth, clean corners on the island (also while music plays) and on the taskbar — no more coloured jaggies or odd swirls.',
+      'Taskbar: the Start button shows the Aura logo. Prefer the Windows logo? Settings → Taskbar → Start button.',
+      'Taskbar: the Windows hidden-icons flyout (arrow next to the clock) no longer gets stuck on screen — it hides itself when you switch to another window.',
+    ],
+  },
+  {
     v: '2.2.19', date: '2026-12-09',
     pl: [
       'Szkło nie jest już czarne po hibernacji i uśpieniu — Aura sama bierze nowy obraz ekranu po wybudzeniu.',
