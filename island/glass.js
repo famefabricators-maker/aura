@@ -151,14 +151,21 @@ window.WyspaGL = (() => {
       vec2 off = -n * (mirror + bend * 0.35) + (p - c) * -0.035; // + lekkie powiększenie całości
       // Pole załamania przy brzegu (krawędź, obręcz, fala, wzmocnienie w rogach) według liquid-glass-js
       // (MIT, © 2025 Armagan Amcalar), opisane w LiquidGlassSkill (MIT, © 2026 Aref Azizian).
-      float W0 = min(u_size.x, 420.0);
+      // skala pola z krótszego boku: od samej szerokości długi pasek zadań i szeroka pigułka (gra muzyka) dostawały
+      // w rogach przesunięcie ~25 px — obraz w rogach wirował i rozjeżdżał się w kolorowe zadziory
+      float W0 = min(min(u_size.x, u_size.y * 2.0), 420.0);
       float edgeFall = exp(-inside * 0.5), rimFall = exp(-inside * 1.7);
       float field = 0.015 * edgeFall + 0.028 * rimFall;
       float corner = 0.06 * rimFall * clamp(abs(n.x * n.y) * 4.0, 0.0, 1.0);
       float ripple = sin(inside / max(min(u_size.x, u_size.y), 1.0) * 25.0) * 0.26 * rimFall;
       off -= vec2(n.x * (field + corner) - n.y * ripple, n.y * (field + corner) + n.x * ripple) * W0;
+      // „uszy” (wklęsłe zaokrąglenia przy krawędzi ekranu): bez soczewki, refleksu i rozszczepienia barw — ich normalne
+      // są odwrócone i załamanie dawało tam różnokolorowe drzazgi; zostaje czyste matowe szkło
+      float earE = u_island > 0.5 ? 0.0 : min(u_ear, u_size.y * 0.5);
+      float earK = earE > 0.5 ? smoothstep(0.0, 2.0, max(u_pos.x - p.x, p.x - (u_pos.x + u_size.x))) : 0.0;
+      off *= 1.0 - earK;
       if (u_flip > 0.5) { off.y = -off.y; n.y = -n.y; } // z powrotem do prawdziwych współrzędnych ekranu
-      float edge = smoothstep(0.0, 1.0, 1.0 - x);
+      float edge = smoothstep(0.0, 1.0, 1.0 - x) * (1.0 - earK);
       if (u_hasTex > 0.5) {
         vec2 sp = pw + u_win;
         // 0% = czyste szkło (tylko załamanie), 50% = wygląd domyślny, 100% = mocno zmatowione
@@ -185,8 +192,8 @@ window.WyspaGL = (() => {
       }
       vec2 L = normalize(vec2(-0.55, -0.83));
       float ndl = dot(n, L);
-      float rimLine = smoothstep(1.5, 0.0, inside) * (0.22 + 0.78 * pow(abs(ndl), 1.6));
-      float rimGlow = exp(-inside / 4.5) * pow(max(ndl, 0.0), 2.0);
+      float rimLine = smoothstep(1.5, 0.0, inside) * (0.22 + 0.78 * pow(abs(ndl), 1.6)) * (1.0 - earK);
+      float rimGlow = exp(-inside / 4.5) * pow(max(ndl, 0.0), 2.0) * (1.0 - earK);
       float innerShade = exp(-inside / 6.0) * max(-ndl, 0.0);
       col += vec3(1.0) * rimLine * 0.55;                  // cienki refleks na brzegu (z obu stron)
       col += vec3(1.0) * rimGlow * (u_hasTex > 0.5 ? mix(0.10, 0.05, u_soft) : 0.04); // poświata od strony światła (bez obrazu pulpitu słabsza)
