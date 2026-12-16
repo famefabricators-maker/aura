@@ -391,7 +391,7 @@ function renderShelf() {
   for (const f of files) {
     const t = el('div', 'ftile'); t.draggable = true; t.title = L(`${f.path}\nDwuklik: otwórz · prawy przycisk: folder i konwersja zdjęć`, `${f.path}\nDouble-click: open · right-click: folder and image conversion`);
     if (f.thumb) { const img = el('img'); img.src = f.thumb; img.alt = ''; t.append(img); } else t.append(el('span', 'ico', I.svg('file')));
-    t.append(txt('span', '', midName(f.name, f.thumb ? 13 : 24))); if (f.info) t.append(txt('small', 'mono', f.info));
+    t.append(txt('span', '', midName(f.name, f.thumb ? 10 : 24))); if (f.info) t.append(txt('small', 'mono', f.info));
     const x = el('button', 'x', I.svg('x')); x.title = L('Zdejmij z półki', 'Remove from shelf'); x.onclick = async e => { e.stopPropagation(); setFiles(await W.invoke('file-remove', f.path)); }; t.append(x);
     t.ondblclick = () => W.send('file-open', f.path);
     t.oncontextmenu = e => { e.preventDefault(); W.send('file-menu', f.path); }; // pokaż w folderze, konwersja zdjęć
