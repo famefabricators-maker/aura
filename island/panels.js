@@ -405,13 +405,58 @@ function renderShelf() {
 function setFiles(l) { files = l || []; renderShelf(); }
 W.on('files', setFiles);
 $('#shClear').onclick = async () => setFiles(await W.invoke('files-clear'));
+// LocalSend (Windows): telefon z otwartą aplikacją LocalSend widać od razu — wysyłka jednym kliknięciem, bez kodu QR
+let lsTimer = null, lsSending = null, lsMsg = '';
+function lsRender(r) {
+  const box = $('#lsBox'); box.textContent = '';
+  if (!r || r.mac) { $('#qr').classList.remove('ls-has'); return; }
+  const peers = r.peers || [];
+  $('#qr').classList.toggle('ls-has', peers.length > 0);
+  if (peers.length) {
+    box.append(el('b', '', L('Wyślij pliki z półki na telefon', 'Send the shelf files to the phone')));
+    const row = el('div', 'ls-devs');
+    for (const p of peers) {
+      const b = el('button', 'pillbtn accent');
+      b.append(el('span', 'ico', I.svg('phone')), document.createTextNode(lsSending && lsSending.id === p.id ? lsSending.text : p.alias));
+      b.disabled = !!lsSending;
+      b.onclick = async () => {
+        lsSending = { id: p.id, text: L('Czekam na „Przyjmij” na telefonie…', 'Waiting for “Accept” on the phone…') }; lsMsg = ''; lsRender(r);
+        const res = await W.invoke('ls-send', p.id);
+        lsSending = null; lsMsg = res && res.error ? res.error : L('Wysłano ✓', 'Sent ✓'); lsRender(r);
+      };
+      row.append(b);
+    }
+    box.append(row);
+    if (lsMsg) { const m = el('div', 'ls-hint'); m.textContent = lsMsg; box.append(m); }
+  } else if (r.off) {
+    box.append(el('div', 'ls-hint', L('Bez kodu QR: włącz „Odbiór z LocalSend” w ustawieniach (Karty).', 'No QR code: turn on “Receive from LocalSend” in settings (Tabs).')));
+  } else {
+    const h = el('div', 'ls-hint');
+    h.innerHTML = L('<b>Bez skanowania za każdym razem:</b> zainstaluj na telefonie darmową aplikację <b>LocalSend</b> (App Store / Google Play) i otwórz ją — telefon pojawi się tutaj jako przycisk. Z telefonu: Udostępnij → LocalSend → ten komputer.',
+      '<b>No scanning every time:</b> install the free <b>LocalSend</b> app on your phone (App Store / Google Play) and open it — the phone shows up here as a button. From the phone: Share → LocalSend → this computer.');
+    box.append(h);
+  }
+}
+async function lsRefresh() {
+  if (!$('#qr').classList.contains('on')) { clearInterval(lsTimer); lsTimer = null; return; }
+  if (lsSending) return;
+  lsRender(await W.invoke('ls-peers').catch(() => null));
+}
+W.on('ls-progress', s => {
+  if (!lsSending || !s || s.id !== lsSending.id) return;
+  if (s.stage === 'sending') { lsSending.text = L(`Wysyłanie ${s.done + 1}/${s.total}…`, `Sending ${s.done + 1}/${s.total}…`); const b = $('#lsBox .pillbtn[disabled]'); if (b) b.lastChild.textContent = lsSending.text; }
+});
 $('#shPhone').onclick = async () => {
+  lsMsg = ''; $('#lsBox').textContent = '';
+  const ls = W.invoke('ls-peers').catch(() => null);
   const r = await W.invoke('phone-start');
   if (r.error) { $('#qrUrl').textContent = r.error; $('#qrImg').removeAttribute('src'); }
   else { $('#qrImg').src = r.qr; $('#qrUrl').textContent = r.url; }
   $('#qr').classList.add('on');
+  lsRender(await ls);
+  clearInterval(lsTimer); lsTimer = setInterval(lsRefresh, 4000); // telefon może otworzyć LocalSend później
 };
-$('#qrStop').onclick = () => { W.send('phone-stop'); $('#qr').classList.remove('on'); };
+$('#qrStop').onclick = () => { W.send('phone-stop'); $('#qr').classList.remove('on'); clearInterval(lsTimer); lsTimer = null; };
 W.on('phone', () => $('#qr').classList.remove('on'));
 let dropT = null, pickT = 0;
 // Mac z kartą AirDrop: przeciągany plik można upuścić na półkę albo od razu wysłać przez AirDrop (bez przełączania kart w trakcie przeciągania)

@@ -1084,6 +1084,30 @@ async function configureLocalSend() {
     addNotice({ kind: 'phone', title: L('LocalSend nie działa', 'LocalSend isn’t working'), body: e && e.code === 'EADDRINUSE' ? L('Port 53317 jest zajęty — czy na komputerze działa aplikacja LocalSend? Zamknij ją.', 'Port 53317 is busy — is the LocalSend app running on this computer? Close it.') : String((e && e.message) || e) });
   }
 }
+// półka → telefon z otwartym LocalSend (bez kodu QR); na Macu jest AirDrop
+ipcMain.handle('ls-peers', async () => {
+  if (IS_MAC) return { mac: true };
+  if (!S().localSend) return { off: true };
+  if (!localSend.running) await configureLocalSend();
+  if (!localSend.running) return { off: true };
+  try { return { peers: await localSend.online() }; } catch { return { peers: [] }; }
+});
+let lsBusy = false;
+ipcMain.handle('ls-send', async (_, id) => {
+  if (IS_MAC || !localSend.running || lsBusy) return { error: L('Wysyłanie już trwa.', 'Already sending.') };
+  const list = (store.data.files || []).filter(p => { try { return fs.statSync(p).isFile(); } catch { return false; } });
+  if (!list.length) return { error: L('Półka jest pusta — wrzuć pliki albo zdjęcia.', 'The shelf is empty — drop files or photos on it.') };
+  lsBusy = true;
+  try {
+    const r = await localSend.sendTo(id, list, step => send('ls-progress', { id, ...step }));
+    addNotice({ kind: 'phone', title: L(`Wysłano na ${r.alias || 'telefon'}`, `Sent to ${r.alias || 'the phone'}`), body: L(`${r.sent} ${r.sent === 1 ? 'plik' : r.sent < 5 ? 'pliki' : 'plików'}`, `${r.sent} ${r.sent === 1 ? 'file' : 'files'}`) });
+    return { ok: true, sent: r.sent };
+  } catch (e) {
+    const m = String((e && e.message) || e);
+    return { error: m === 'rejected' ? L('Telefon odrzucił pliki.', 'The phone declined the files.') : m === 'busy' ? L('Telefon jest zajęty innym przesyłaniem.', 'The phone is busy with another transfer.')
+      : m === 'gone' || /timeout|ECONN|EHOST|ENET/.test(m) ? L('Telefon nie odpowiada — otwórz na nim LocalSend.', 'The phone isn’t answering — open LocalSend on it.') : L('Nie udało się wysłać: ', 'Couldn’t send: ') + m };
+  } finally { lsBusy = false; send('ls-progress', { id, stage: 'end' }); }
+});
 function startEndpoint() { endpoint.stop(); if (S().notifyEndpoint || S().agentsEnabled) endpoint.start(Number(S().notifyPort) || 47900); }
 endpoint.on('error', e => console.error('endpoint', e.message));
 
