@@ -95,7 +95,7 @@ try {
           'act' { $sw = [Diagnostics.Stopwatch]::StartNew(); [AuraTaskbar]::Activate([long]$m.h); $last = ''; Out-Line @{ t = 'acted'; ms = $sw.ElapsedMilliseconds } }
           'jump' { $jl = ''; if ($jumpOk) { try { $jl = [AuraJumpList]::Tasks([string]$m.exe) } catch {} }; Out-Line @{ t = 'jump'; key = [string]$m.exe; list = $jl } }
           'run' { if ($jumpOk) { [AuraJumpList]::Run([string]$m.p, [string]$m.a) } }
-          'wicon' { $png = ''; if ($iconOk) { try { $png = [AuraWinIcon]::Png([long]$m.h) } catch {} }; Out-Line @{ t = 'wicon'; key = [string]$m.key; png = $png } }
+          'wicon' { $png = ''; $aumid = ''; if ($iconOk) { try { $png = [AuraWinIcon]::Png([long]$m.h) } catch {}; try { $aumid = [AuraWinIcon]::Aumid([long]$m.h) } catch {} }; Out-Line @{ t = 'wicon'; key = [string]$m.key; png = $png; aumid = $aumid } }
           'focus' { $sw = [Diagnostics.Stopwatch]::StartNew(); [AuraTaskbar]::Focus([long]$m.h); $last = ''; Out-Line @{ t = 'acted'; ms = $sw.ElapsedMilliseconds } }
           'close' { [AuraTaskbar]::Close([long]$m.h) }
           'keys' { [AuraTaskbar]::Keys([string]$m.k) }

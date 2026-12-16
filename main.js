@@ -83,6 +83,7 @@ const phone = new PhoneShare(() => store.data.files, downloadsDir());
 
 let island = null, settingsWin = null, tray = null, quitting = false;
 let rects = { c: { x: 300, y: 0, w: 180, h: 36 }, o: { x: 180, y: 0, w: 420, h: 240 } };
+let openKeep = null; // poprzedni, większy obszar otwartej karty (patrz pętla kursora)
 let interactive = false, open = false, insideSince = 0, lastInside = 0, hold = false, pin = false, pinEntered = false;
 let userHidden = false, fsHidden = false, alertActive = false;
 
@@ -222,7 +223,12 @@ const cursorLoop = setInterval(() => {
   const pad = open ? 10 : 2;
   // u góry liczy się też sama krawędź ekranu nad wyspą; na dole tylko sama wyspa (wcześniej cały pas nad nią otwierał wyspę)
   const bottom = S().edge === 'bottom';
-  const inside = rx >= r.x - pad && rx <= r.x + r.w + pad && ry >= (bottom ? r.y - pad : -2) && ry <= r.y + r.h + pad;
+  const inRect = q => rx >= q.x - pad && rx <= q.x + q.w + pad && ry >= (bottom ? q.y - pad : -2) && ry <= q.y + q.h + pad;
+  let inside = inRect(r);
+  // karta zmalała pod kursorem (np. z muzyki z tekstem na launcher, gdy wyspa stoi na dole): poprzedni obszar liczy się
+  // dalej, dopóki kursor z niego nie wyjedzie albo nie wejdzie na nową kartę — inaczej wyspa chowała się spod myszy
+  if (open && openKeep) { if (inside || !inRect(openKeep)) openKeep = null; else inside = true; }
+  if (!open) openKeep = null;
   const now = Date.now();
   // zamiar: szybki przejazd kursora przez wyspę jej nie otwiera — odliczanie startuje, gdy kursor zwolni
   const speed = Math.hypot(p.x - lastCurPt.x, p.y - lastCurPt.y); lastCurPt = p; // piksele na 30 ms
@@ -1233,7 +1239,7 @@ ipcMain.handle('launch-menu', (e, i) => new Promise(res => {
 }));
 // Aplikacje ze Sklepu: logo z paczki (AppxManifest), bo ich exe/skrót często ma ogólną ikonę.
 const storeLogos = new Map();
-const storeLogo = (pfn, appId) => {
+const storeLogo = (pfn, appId, again) => {
   const k = pfn + '!' + appId;
   if (!storeLogos.has(k)) storeLogos.set(k, new Promise(res => {
     if (!/^[\w.-]+$/.test(pfn)) return res(null);
@@ -1252,7 +1258,12 @@ const storeLogo = (pfn, appId) => {
       } catch { res(null); }
     });
   }));
-  return storeLogos.get(k).then(r => { if (!r) storeLogos.delete(k); return r; }); // nieudane (np. PowerShell za wolny) — następnym razem od nowa
+  return storeLogos.get(k).then(r => {
+    if (!r) storeLogos.delete(k); // nieudane (np. PowerShell za wolny) — następnym razem od nowa
+    // aplikacja ze Sklepu zaktualizowała się (np. Claude 18 → 19): stara ścieżka logo znika razem ze starą wersją paczki
+    else if (!fs.existsSync(r)) { storeLogos.delete(k); return again ? null : storeLogo(pfn, appId, true); }
+    return r;
+  });
 };
 const launchIcon = async p => {
   if (process.platform === 'win32' && /\.url$/i.test(p)) {
@@ -1266,11 +1277,18 @@ const launchIcon = async p => {
       if (l.icon && !l.iconIndex && /\.(exe|ico)$/i.test(l.icon) && fs.existsSync(l.icon)) return fileIcon(l.icon);
     } catch {}
   }
-  return fileIcon(p);
+  const ic = await fileIcon(p);
+  if (/\.lnk$/i.test(p)) ic.fallback = true; // ogólna ikona samego skrótu — nie zapamiętujemy, przy następnym otwarciu kolejna próba
+  return ic;
 };
+// ikony launchera w pamięci (klucz: ścieżka + czas zmiany pliku) — wcześniej liczone od nowa przy każdym otwarciu karty,
+// a logo ze Sklepu idzie przez PowerShell, więc ikony pojawiały się z opóźnieniem
+const launchIcons = new Map();
 const launchInfo = () => Promise.all(S().launchApps.map(async p => {
   if (!p || !fs.existsSync(p)) return null;
-  let icon = null; try { const ic = await launchIcon(p); if (!ic.isEmpty()) icon = ic.toDataURL(); } catch {}
+  let key = p; try { key += '|' + fs.statSync(p).mtimeMs; } catch {}
+  let icon = launchIcons.get(key);
+  if (icon === undefined) { icon = null; try { const ic = await launchIcon(p); if (!ic.isEmpty()) { icon = ic.toDataURL(); if (!ic.fallback) launchIcons.set(key, icon); } } catch {} }
   return { path: p, name: path.basename(p).replace(/\.(lnk|exe|url)$/i, ''), icon };
 }));
 ipcMain.handle('launch-info', launchInfo);
@@ -1658,7 +1676,15 @@ ipcMain.handle('init', async () => ({
 }));
 function winAccent() { try { const c = systemPreferences.getAccentColor(); return c ? '#' + c.slice(0, 6) : null; } catch { return null; } }
 ipcMain.handle('win-accent', () => winAccent());
-ipcMain.on('rects', (_, r) => { if (r && r.c && r.o) rects = r; });
+ipcMain.on('rects', (_, r) => {
+  if (!r || !r.c || !r.o) return;
+  const a = rects.o, b = r.o;
+  if (open && interactive && (b.h < a.h - 2 || b.w < a.w - 2)) { // zapamiętaj większy obszar (sumę), kursor może w nim jeszcze być
+    const k = openKeep || a, x = Math.min(k.x, a.x), y = Math.min(k.y, a.y);
+    openKeep = { x, y, w: Math.max(k.x + k.w, a.x + a.w) - x, h: Math.max(k.y + k.h, a.y + a.h) - y };
+  }
+  rects = r;
+});
 ipcMain.on('hold', (_, on) => { hold = !!on; });
 ipcMain.on('close-island', () => { pin = false; hold = false; open = false; send('open', false); });
 ipcMain.on('pin-open', () => { pin = true; pinEntered = false; });
@@ -1715,7 +1741,7 @@ let taskbar = null;
 function configureDock() {
   if (IS_MAC) return;
   if (!taskbar) {
-    taskbar = new Taskbar({ S, set: p => applySettings(p), preload: path.join(__dirname, 'preload.js'),
+    taskbar = new Taskbar({ S, set: p => applySettings(p), preload: path.join(__dirname, 'preload.js'), storeLogo,
       // pierwotny stan paska Windows: zapisany raz (nie nadpisujemy go stanem, który ustawiła sama Aura)
       getOrig: () => store.data.taskbarOrig, saveOrig: v => { if (!Number.isFinite(store.data.taskbarOrig) && Number.isFinite(v)) { store.data.taskbarOrig = v; store.saveData(); } },
       clearOrig: () => { if ('taskbarOrig' in store.data) { delete store.data.taskbarOrig; store.saveData(); } },

@@ -743,8 +743,15 @@ W.on('bright', b => { bright = b; renderVSliders(); });
 W.on('mic', m => { st.mic = m; renderToggles(); renderCall(); });
 
 // =============== LAUNCHER + NAGRYWANIE ===============
+// ostatnia lista od razu z pamięci (ikony bez czekania), potem odświeżenie, jeśli coś się zmieniło
+let slotsInfo = null, slotsKey = '';
 async function renderSlots() {
-  const info = await W.invoke('launch-info'); const box = $('#lSlots'); box.textContent = '';
+  if (slotsInfo) drawSlots(slotsInfo);
+  const info = await W.invoke('launch-info'); const key = JSON.stringify(info);
+  if (key === slotsKey) return; slotsKey = key; slotsInfo = info; drawSlots(info);
+}
+function drawSlots(info) {
+  const box = $('#lSlots'); box.textContent = '';
   info.forEach((a, i) => {
     const b = el('button', 'slot' + (a ? ' has' : ''));
     if (a) { if (a.icon) { const img = el('img'); img.src = a.icon; img.alt = ''; b.append(img); } b.append(txt('span', '', a.name)); b.title = a.path + L('\nPrawy przycisk: zmień lub usuń', '\nRight-click: change or remove'); b.onclick = () => W.send('launch', i); b.oncontextmenu = async e => { e.preventDefault(); W.send('hold', true); try { if (await W.invoke('launch-menu', i)) renderSlots(); } finally { W.send('hold', false); } }; }
@@ -752,6 +759,7 @@ async function renderSlots() {
     box.append(b);
   });
 }
+setTimeout(renderSlots, 2500); // ikony wczytane zawczasu — pierwsze otwarcie launchera bez czekania
 $('#lShot').onclick = () => { W.send('close-island'); W.send('screenshot'); };
 $('#lSnip').onclick = () => { W.send('close-island'); W.send('snip'); };
 let recorder = null, recStreams = [];
