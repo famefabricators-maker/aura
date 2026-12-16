@@ -711,7 +711,8 @@ $('#gear').onclick = () => W.send('open-settings');
 // prośba agenta o zgodę: Zezwól / Odmów / W terminalu (bez odpowiedzi po ~28 s wraca do terminala)
 let askId = null;
 W.on('agent-ask', a => { askId = a.id; const ans = d => () => { W.send('agent-answer', { id: a.id, decision: d }); askId = null; closeAlert(); };
-  showAlert({ icon: 'agent', title: a.title, body: a.body, actions: [{ label: L('Odmów', 'Deny'), fn: ans('deny') }, { label: L('Zawsze', 'Always'), fn: ans('always') }, { label: L('Zezwól', 'Allow'), accent: true, fn: ans('allow') }] }); });
+  const lab = a.labels || {}; // własne napisy przycisków (np. LocalSend: Odrzuć / Zawsze ufaj / Przyjmij)
+  showAlert({ icon: a.icon || 'agent', title: a.title, body: a.body, actions: [{ label: lab.deny || L('Odmów', 'Deny'), fn: ans('deny') }, { label: lab.always || L('Zawsze', 'Always'), fn: ans('always') }, { label: lab.allow || L('Zezwól', 'Allow'), accent: true, fn: ans('allow') }] }); });
 W.on('agent-ask-done', id => { if (id === askId) { askId = null; closeAlert(); } });
 W.on('download', d => { st.download = d || null; update(); });
 W.on('goto-tab', n => { const t = enabledTabs()[Number(n) - 1]; if (t) { st.open = true; setTab(t.id); update(); } });

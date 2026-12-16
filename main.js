@@ -255,6 +255,7 @@ function applySettings(patch) {
   if (k.includes('lang') && (S().lang === 'auto' ? require('./lib/lang').systemLang() : S().lang) !== LANG) setTimeout(() => { app.relaunch(); app.quit(); }, 400);
   if (k.includes('notifyPort') || k.includes('agentsEnabled') || k.includes('notifyEndpoint')) startEndpoint();
   if (k.includes('phoneReceive')) configureReceive();
+  if (k.includes('localSend')) configureLocalSend();
   if (k.includes('hideInFullscreen') || k.includes('gamerOverlay')) applyFullscreen();
   if (k.includes('position') || k.includes('edgeMargin') || k.includes('edge') || k.includes('openSize') || k.includes('widgets')) place(); // okno rośnie razem z kartą
   if (k.includes('edge') && helper.setEdge) helper.setEdge(S().edge === 'bottom');
@@ -1045,6 +1046,44 @@ ipcMain.on('agent-answer', (_, a) => {
 });
 setInterval(() => { const now = Date.now(); for (const [id, a] of agents) if (a.state !== 'working' && now - a.since > 30 * 60e3) agents.delete(id); send('agents', agentsOut()); }, 60e3);
 ipcMain.handle('agents', () => agentsOut());
+// ---------- LocalSend: telefon z darmową aplikacją LocalSend wysyła pliki jak przez AirDrop ----------
+// Komputer sam pojawia się na liście w telefonie; o każdą wysyłkę Aura pyta na wyspie (chyba że urządzeniu „Zawsze ufasz”).
+const { LocalSendReceiver } = require('./lib/localsend');
+if (!store.data.localSendId) { store.data.localSendId = require('crypto').randomBytes(16).toString('hex'); store.saveData(); }
+const mb = n => n >= 1048576 * 1024 ? (n / 1073741824).toFixed(1) + ' GB' : n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+const localSend = new LocalSendReceiver(downloadsDir(), {
+  fingerprint: store.data.localSendId,
+  alias: () => 'Aura · ' + os.hostname(),
+  ask: (peer, files) => new Promise(resolve => {
+    const fp = String(peer.fingerprint || '').slice(0, 200), key = 'ls|' + fp;
+    if (fp && (S().localSendTrusted || []).includes(fp)) return resolve(true);
+    const id = newId(), name = String(peer.alias || L('Telefon', 'Phone')).slice(0, 40), n = files.length;
+    const total = files.reduce((a, f) => a + (Number(f.size) || 0), 0);
+    const close = () => { alertActive = false; applyVisibility(); };
+    asks.set(id, { session: '', key, timer: setTimeout(() => { asks.delete(id); send('agent-ask-done', id); close(); resolve(false); }, 60000),
+      respond: ({ decision }) => {
+        if (decision === 'allow' && fp && alwaysAllow.has(key)) { alwaysAllow.delete(key); applySettings({ localSendTrusted: [...(S().localSendTrusted || []).filter(x => x !== fp), fp].slice(-20) }); }
+        resolve(decision === 'allow');
+      } });
+    send('agent-ask', { id, icon: 'phone', labels: { deny: L('Odrzuć', 'Decline'), always: L('Zawsze ufaj', 'Always trust'), allow: L('Przyjmij', 'Accept') },
+      title: L(`${name} wysyła ${n === 1 ? 'plik' : n + (n < 5 ? ' pliki' : ' plików')}`, `${name} is sending ${n === 1 ? 'a file' : n + ' files'}`),
+      body: files.slice(0, 3).map(f => String(f.fileName).slice(0, 60)).join(', ') + (n > 3 ? '…' : '') + ' · ' + mb(total) });
+    alertActive = true; applyVisibility();
+  }),
+});
+localSend.on('received', async (list, peer) => {
+  await addFiles(list);
+  const who = String((peer && peer.alias) || L('telefonu', 'the phone')).slice(0, 40);
+  addNotice({ kind: 'phone', title: L(`Z ${who}`, `From ${who}`), body: list.length > 1 ? L(`${list.length} pliki · ${path.basename(list[0])}…`, `${list.length} files · ${path.basename(list[0])}…`) : path.basename(list[0]), path: list[0] });
+});
+async function configureLocalSend() {
+  if (!S().localSend) { localSend.stop(); return; }
+  if (localSend.running) return;
+  try { await localSend.start(); }
+  catch (e) {
+    addNotice({ kind: 'phone', title: L('LocalSend nie działa', 'LocalSend isn’t working'), body: e && e.code === 'EADDRINUSE' ? L('Port 53317 jest zajęty — czy na komputerze działa aplikacja LocalSend? Zamknij ją.', 'Port 53317 is busy — is the LocalSend app running on this computer? Close it.') : String((e && e.message) || e) });
+  }
+}
 function startEndpoint() { endpoint.stop(); if (S().notifyEndpoint || S().agentsEnabled) endpoint.start(Number(S().notifyPort) || 47900); }
 endpoint.on('error', e => console.error('endpoint', e.message));
 
@@ -1773,6 +1812,7 @@ app.whenReady().then(async () => {
   helper.start();
   startEndpoint();
   configureReceive();
+  configureLocalSend();
   // macOS: obrazek-szablon (czarny znak A z wyspą) — system sam przebarwia go w jasnym i ciemnym pasku menu
   tray = new Tray(IS_MAC ? (() => { const t = nativeImage.createFromPath(path.join(__dirname, 'trayTemplate.png')); t.setTemplateImage(true); return t; })() : path.join(__dirname, 'icon.ico'));
   tray.setToolTip('Aura');
@@ -2051,7 +2091,7 @@ async function testShots(dir) {
   if (!process.env.WYSPA_KEEP) app.quit();
 }
 app.on('second-instance', (_, argv) => { userHidden = false; applyVisibility(); if (argv.includes('--settings')) openSettings(); });
-app.on('before-quit', () => { quitting = true; if (taskbar && taskbar.active) taskbar.stop(); clearInterval(cursorLoop); helper.stop(); endpoint.stop(); phone.stop(); receiver.stop(); try { cal.stop(); obs.stop(); chat.stop(); deck.stop(); wp.stop(); updates.stop(); } catch {} });
+app.on('before-quit', () => { quitting = true; if (taskbar && taskbar.active) taskbar.stop(); clearInterval(cursorLoop); helper.stop(); endpoint.stop(); phone.stop(); receiver.stop(); localSend.stop(); try { cal.stop(); obs.stop(); chat.stop(); deck.stop(); wp.stop(); updates.stop(); } catch {} });
 app.on('will-quit', () => { if (app.isReady()) globalShortcut.unregisterAll(); }); // druga kopia kończy się przed „ready”
 app.on('window-all-closed', () => { if (quitting) app.quit(); });
 
