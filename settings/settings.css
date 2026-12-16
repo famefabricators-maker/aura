@@ -209,3 +209,11 @@ kbd { display: inline-block; min-width: 22px; padding: 2px 6px; margin: 0 2px; b
 .wn-list li { position: relative; padding: 10px 14px 10px 30px; border-radius: 12px; background: var(--row); font-size: 13.5px; line-height: 1.5; text-wrap: pretty; }
 .wn-list li::before { content: ''; position: absolute; left: 13px; top: 17px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 .wn-foot { margin-top: 16px; }
+/* „Wyślij do Aury” — kod QR i adres skrótu */
+.share-box { display: flex; gap: 14px; align-items: flex-start; }
+.share-qr { width: 132px; height: 132px; border-radius: 10px; background: #fff; padding: 4px; flex: none; image-rendering: pixelated; }
+.share-side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; }
+.share-side small { color: var(--dim); line-height: 1.4; }
+.share-line { display: flex; gap: 8px; align-items: center; }
+.share-line code { flex: 1; min-width: 0; padding: 7px 9px; border-radius: 8px; background: var(--row); font-family: var(--mono); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: all; }
+.share-warn { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 10px; background: rgba(255, 159, 10, .12); color: #ffb340; font-size: 12px; line-height: 1.4; }

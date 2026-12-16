@@ -12,7 +12,7 @@ const QRCode = require('qrcode');
 const { L, LANG } = require('./lib/lang'); // teksty: L('po polsku', 'in English')
 const { Store } = require('./lib/store');
 const { Helper } = require('./lib/helper');
-const { LocalEndpoint, PhoneShare } = require('./lib/servers');
+const { LocalEndpoint, PhoneShare, ShareReceiver } = require('./lib/servers');
 const { Taskbar, restoreLeftover } = require('./lib/taskbar');
 
 // Wersja przenośna (ZIP): plik „portable” obok Aura.exe → wszystkie dane, pamięć podręczna i pliki tymczasowe
@@ -248,6 +248,7 @@ function applySettings(patch) {
   // nowy język: teksty wybierane są przy starcie, więc Aura uruchamia się ponownie (pasek Windows wraca przy zamknięciu)
   if (k.includes('lang') && (S().lang === 'auto' ? require('./lib/lang').systemLang() : S().lang) !== LANG) setTimeout(() => { app.relaunch(); app.quit(); }, 400);
   if (k.includes('notifyPort') || k.includes('agentsEnabled') || k.includes('notifyEndpoint')) startEndpoint();
+  if (k.includes('phoneReceive')) configureReceive();
   if (k.includes('hideInFullscreen') || k.includes('gamerOverlay')) applyFullscreen();
   if (k.includes('position') || k.includes('edgeMargin') || k.includes('edge') || k.includes('openSize') || k.includes('widgets')) place(); // okno rośnie razem z kartą
   if (k.includes('edge') && helper.setEdge) helper.setEdge(S().edge === 'bottom');
@@ -898,6 +899,35 @@ ipcMain.handle('phone-start', async () => {
   catch (e) { return { error: e.message || L('Nie udało się uruchomić.', 'Couldn’t launch it.') }; }
 });
 ipcMain.on('phone-stop', () => phone.stop());
+
+// ---------- „Wyślij do Aury”: stały odbiór z menu Udostępnij iPhone'a ----------
+const receiver = new ShareReceiver(downloadsDir());
+let receiveError = '';
+async function configureReceive() {
+  if (!S().phoneReceive) { receiver.stop(); receiveError = ''; return; }
+  if (!store.data.receiveToken) { store.data.receiveToken = require('crypto').randomBytes(12).toString('base64url'); store.saveData(); }
+  try { await receiver.start(store.data.receiveToken, 47902); receiveError = ''; }
+  catch (e) { receiveError = e && e.code === 'EADDRINUSE' ? L('Port 47902 jest zajęty przez inny program.', 'Port 47902 is used by another program.') : (e && e.message) || L('Nie udało się uruchomić.', 'Couldn’t start it.'); }
+}
+receiver.on('received', async list => {
+  await addFiles(list);
+  addNotice({ kind: 'phone', title: L('Z iPhone’a', 'From the iPhone'), body: list.length > 1 ? L(`${list.length} pliki · ${path.basename(list[0])}…`, `${list.length} files · ${path.basename(list[0])}…`) : path.basename(list[0]), path: list[0] });
+});
+receiver.on('text', async t => { suppress = false; await clipboard.writeText(t); addNotice({ kind: 'phone', title: L('Tekst z iPhone’a', 'Text from the iPhone'), body: t.slice(0, 80) }); });
+// czy Windows uważa sieć za publiczną (wtedy zapora zwykle blokuje telefon) — tylko odczyt
+const netIsPublic = () => new Promise(resolve => {
+  if (IS_MAC) return resolve(false);
+  execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', "(Get-NetConnectionProfile | Where-Object { $_.IPv4Connectivity -ne 'Disconnected' -or $_.IPv6Connectivity -ne 'Disconnected' }).NetworkCategory -join ','"],
+    { windowsHide: true, timeout: 8000 }, (err, out) => resolve(!err && /Public/i.test(String(out))));
+});
+ipcMain.handle('sharesheet-info', async () => {
+  if (!S().phoneReceive) return { on: false };
+  if (!receiver.running) await configureReceive();
+  if (!receiver.running) return { on: true, error: receiveError || L('Odbiornik nie działa.', 'The receiver isn’t running.') };
+  const info = receiver.info();
+  const qr = await QRCode.toDataURL(info.url, { margin: 1, width: 220, color: { dark: '#000000', light: '#ffffff' } }).catch(() => '');
+  return { on: true, ...info, up: info.url + 'up', ipUp: info.ipUrl ? info.ipUrl + 'up' : '', qr, publicNet: await netIsPublic() };
+});
 
 // ---------- powiadomienia na wyspie ----------
 function addNotice(n) {
@@ -1716,6 +1746,7 @@ app.whenReady().then(async () => {
   if ('edgeBottom' in helper) helper.edgeBottom = S().edge === 'bottom'; // pomocnik sprawdza zasłonięcie właściwej krawędzi
   helper.start();
   startEndpoint();
+  configureReceive();
   // macOS: obrazek-szablon (czarny znak A z wyspą) — system sam przebarwia go w jasnym i ciemnym pasku menu
   tray = new Tray(IS_MAC ? (() => { const t = nativeImage.createFromPath(path.join(__dirname, 'trayTemplate.png')); t.setTemplateImage(true); return t; })() : path.join(__dirname, 'icon.ico'));
   tray.setToolTip('Aura');
@@ -1994,7 +2025,7 @@ async function testShots(dir) {
   if (!process.env.WYSPA_KEEP) app.quit();
 }
 app.on('second-instance', (_, argv) => { userHidden = false; applyVisibility(); if (argv.includes('--settings')) openSettings(); });
-app.on('before-quit', () => { quitting = true; if (taskbar && taskbar.active) taskbar.stop(); clearInterval(cursorLoop); helper.stop(); endpoint.stop(); phone.stop(); try { cal.stop(); obs.stop(); chat.stop(); deck.stop(); wp.stop(); updates.stop(); } catch {} });
+app.on('before-quit', () => { quitting = true; if (taskbar && taskbar.active) taskbar.stop(); clearInterval(cursorLoop); helper.stop(); endpoint.stop(); phone.stop(); receiver.stop(); try { cal.stop(); obs.stop(); chat.stop(); deck.stop(); wp.stop(); updates.stop(); } catch {} });
 app.on('will-quit', () => { if (app.isReady()) globalShortcut.unregisterAll(); }); // druga kopia kończy się przed „ready”
 app.on('window-all-closed', () => { if (quitting) app.quit(); });
 

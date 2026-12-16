@@ -102,6 +102,8 @@ const PAGES = [
     { h: L('Pliki i schowek', 'Files and clipboard') },
     tog('capturesToShelf', L('Zrzuty i nagrania na półce', 'Screenshots and recordings to the shelf')),
     tog('phoneShare', L('Wyślij na telefon', 'Send to phone'), L('Kod QR, ta sama sieć Wi-Fi, w obie strony. Odebrane pliki trafiają do Pobrane\\Aura.', 'QR code, the same Wi-Fi network, both ways. Received files go to Downloads\\Aura.')),
+    tog('phoneReceive', L('Wyślij do Aury z iPhone’a', 'Send to Aura from the iPhone'), L('Aura w menu „Udostępnij” na iPhonie, jak AirDrop: zdjęcia i pliki lecą po Wi-Fi do Pobrane\\Aura. Odbiornik działa cały czas, tylko w sieci lokalnej i tylko z tajnym adresem.', 'Aura in the iPhone Share menu, like AirDrop: photos and files travel over Wi-Fi to Downloads\\Aura. The receiver runs all the time, only on the local network and only with a secret address.')),
+    { type: 'sharesheet', label: L('Skrót na iPhonie', 'Shortcut on the iPhone'), desc: L('Zeskanuj kod aparatem iPhone’a — otworzy się strona z adresem do skopiowania i instrukcją skrótu krok po kroku.', 'Scan the code with the iPhone camera — a page opens with the address to copy and step-by-step shortcut instructions.'), when: s => s.phoneReceive },
     tog('clipboardEnabled', L('Historia schowka', 'Clipboard history'), L('Szyfrowana kontem Windows. Kopie z menedżerów haseł są pomijane.', 'Encrypted with your Windows account. Copies from password managers are skipped.')),
     seg('clipboardLayout', L('Układ schowka', 'Clipboard layout'), '', [['cards', L('Karty', 'Cards')], ['list', L('Lista', 'List')]]),
     sld('clipboardSize', L('Liczba wpisów', 'Number of entries'), L('Przypięte się nie liczą.', 'Pinned ones don’t count.'), 5, 100, ''),
@@ -423,6 +425,33 @@ function rowEl(r) {
         g.append(s);
       });
       ctl.append(g); break;
+    }
+    case 'sharesheet': {
+      row.classList.add('block'); ctl.style.maxWidth = 'none';
+      const box = el('div', 'share-box'); ctl.append(box);
+      if (!S.phoneReceive) break;
+      box.append(el('small', 'val', L('Uruchamiam…', 'Starting…')));
+      W.invoke('sharesheet-info').then(i => {
+        box.textContent = '';
+        if (!i || !i.on) return;
+        if (i.error) { box.append(el('small', 'share-warn', i.error)); return; }
+        if (i.qr) { const img = el('img', 'share-qr'); img.src = i.qr; img.alt = 'QR'; box.append(img); }
+        const side = el('div', 'share-side'); box.append(side);
+        const addr = (label, url) => {
+          side.append(el('small', '', label));
+          const line = el('div', 'share-line'); const code = el('code', '', url); const b = el('button', 'btn ghost', L('Kopiuj', 'Copy'));
+          b.onclick = async () => { try { await navigator.clipboard.writeText(url); b.textContent = L('Skopiowano', 'Copied'); setTimeout(() => { b.textContent = L('Kopiuj', 'Copy'); }, 1500); } catch {} };
+          line.append(code, b); side.append(line);
+        };
+        addr(L('Adres do skrótu (działa też po zmianie IP):', 'Address for the shortcut (keeps working when the IP changes):'), i.up);
+        if (i.ipUp && i.ipUp !== i.up) addr(L('Zapasowy adres IP:', 'Backup IP address:'), i.ipUp);
+        side.append(el('small', '', L('Skrót: Skróty → + → ⓘ „Pokaż w arkuszu udostępniania” → „Powtórz z każdym” (Dane wejściowe skrótu) → w środku „Pobierz zawartość URL”: ten adres, POST, Treść: Formularz, pole Plik „file” = Powtarzany element.', 'Shortcut: Shortcuts → + → ⓘ “Show in Share Sheet” → “Repeat with Each” (Shortcut Input) → inside it “Get Contents of URL”: this address, POST, Body: Form, File field “file” = Repeat Item.')));
+        if (i.publicNet) {
+          const w = el('div', 'share-warn'); w.append(el('span', '', L('Twoja sieć jest ustawiona jako „Publiczna” — Windows może blokować telefon. Przestaw ją na „Prywatną”, a przy pytaniu zapory kliknij „Zezwól”.', 'Your network is set to “Public” — Windows may block the phone. Switch it to “Private”, and click “Allow” when the firewall asks.')));
+          const b = el('button', 'btn ghost', L('Ustawienia Wi-Fi', 'Wi-Fi settings')); b.onclick = () => W.send('open-uri', 'ms-settings:network-wifi'); w.append(b); side.append(w);
+        }
+      });
+      break;
     }
     case 'claude': {
       const status = el('span', 'val', { connected: L('Połączono', 'Connected'), disconnected: L('Nie połączono', 'Not connected'), missing: L('Nie znaleziono na tym komputerze', 'Not found on this computer') }[claude] || claude);
