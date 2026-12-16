@@ -745,6 +745,16 @@ async function addFiles(paths) {
   return list;
 }
 ipcMain.handle('files-add', (_, paths) => addFiles(paths));
+// plik upuszczony bez ścieżki na dysku (z przeglądarki, czatu, archiwum): treść zapisujemy do Pobrane\Aura i kładziemy na półce
+ipcMain.handle('files-add-data', async (_, items) => {
+  const { saveStream } = require('./lib/servers'), { Readable } = require('stream'), saved = [];
+  for (const it of (Array.isArray(items) ? items : []).slice(0, 20)) {
+    if (!it || !it.data || !it.data.byteLength) continue;
+    const r = await saveStream(Readable.from([Buffer.from(it.data)]), String(it.name || 'plik'), downloadsDir(), { declared: it.data.byteLength });
+    if (r.target) saved.push(r.target);
+  }
+  return addFiles(saved);
+});
 ipcMain.handle('file-remove', async (_, p) => { store.data.files = store.data.files.filter(x => x !== p); store.saveData(); return filesOut(); });
 ipcMain.handle('files-clear', async () => { store.data.files = []; store.saveData(); return filesOut(); });
 ipcMain.on('file-open', (_, p) => { if (store.data.files.includes(p)) shell.openPath(p); });

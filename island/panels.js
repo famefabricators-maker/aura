@@ -545,7 +545,15 @@ document.addEventListener('drop', async e => {
   }
   if (st.open && st.tab === 'airdrop') { $('#adZone').classList.remove('over'); if (e.dataTransfer.files.length) W.send('airdrop', W.pathsFor(e.dataTransfer.files)); return; } // karta AirDrop: od razu okno AirDrop
   if (e.target.closest && e.target.closest('#shAirdrop')) { $('#shAirdrop').classList.remove('over'); if (e.dataTransfer.files.length) W.send('airdrop', W.pathsFor(e.dataTransfer.files)); return; }
-  if (e.dataTransfer.files.length) { setFiles(await W.invoke('files-add', W.pathsFor(e.dataTransfer.files))); if (st.open) setTab('shelf'); }
+  if (e.dataTransfer.files.length) {
+    const list = Array.from(e.dataTransfer.files), paths = W.pathsFor(list);
+    if (paths.length) setFiles(await W.invoke('files-add', paths));
+    else { // brak ścieżki (plik z przeglądarki, czatu, archiwum) — Aura zapisze jego treść do Pobrane\Aura
+      const items = await Promise.all(list.filter(f => f.size > 0 && f.size < 512 * 1024 * 1024).map(async f => ({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) }))).catch(() => []);
+      if (items.length) setFiles(await W.invoke('files-add-data', items));
+    }
+    if (st.open) setTab('shelf');
+  }
 });
 
 // =============== SCHOWEK ===============
