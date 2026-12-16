@@ -1049,10 +1049,12 @@ ipcMain.handle('agents', () => agentsOut());
 // ---------- LocalSend: telefon z darmową aplikacją LocalSend wysyła pliki jak przez AirDrop ----------
 // Komputer sam pojawia się na liście w telefonie; o każdą wysyłkę Aura pyta na wyspie (chyba że urządzeniu „Zawsze ufasz”).
 const { LocalSendReceiver } = require('./lib/localsend');
+let lsTls = null; try { lsTls = require('./lib/selfcert').loadCert(app.getPath('userData'), 'Aura'); } catch (e) { console.error('localsend cert', e.message); }
 if (!store.data.localSendId) { store.data.localSendId = require('crypto').randomBytes(16).toString('hex'); store.saveData(); }
 const mb = n => n >= 1048576 * 1024 ? (n / 1073741824).toFixed(1) + ' GB' : n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
 const localSend = new LocalSendReceiver(downloadsDir(), {
-  fingerprint: store.data.localSendId,
+  fingerprint: lsTls ? lsTls.fingerprint : store.data.localSendId, // odcisk = skrót certyfikatu, jak w LocalSend
+  tls: lsTls,
   alias: () => 'Aura · ' + os.hostname(),
   ask: (peer, files) => new Promise(resolve => {
     const fp = String(peer.fingerprint || '').slice(0, 200), key = 'ls|' + fp;
@@ -1105,7 +1107,8 @@ ipcMain.handle('ls-send', async (_, id) => {
   } catch (e) {
     const m = String((e && e.message) || e);
     return { error: m === 'rejected' ? L('Telefon odrzucił pliki.', 'The phone declined the files.') : m === 'busy' ? L('Telefon jest zajęty innym przesyłaniem.', 'The phone is busy with another transfer.')
-      : m === 'gone' || /timeout|ECONN|EHOST|ENET/.test(m) ? L('Telefon nie odpowiada — otwórz na nim LocalSend.', 'The phone isn’t answering — open LocalSend on it.') : L('Nie udało się wysłać: ', 'Couldn’t send: ') + m };
+      : m === 'gone' || /timeout|ECONN|EHOST|ENET/.test(m) ? L('Telefon nie odpowiada — otwórz na nim LocalSend.', 'The phone isn’t answering — open LocalSend on it.') : /CERTIFICATE|SSL|TLS/i.test(m) ? L('Telefon nie przyjął połączenia (certyfikat). Zaktualizuj LocalSend na telefonie.', 'The phone refused the connection (certificate). Update LocalSend on the phone.')
+      : L('Nie udało się wysłać: ', 'Couldn’t send: ') + m.slice(0, 80) };
   } finally { lsBusy = false; send('ls-progress', { id, stage: 'end' }); }
 });
 function startEndpoint() { endpoint.stop(); if (S().notifyEndpoint || S().agentsEnabled) endpoint.start(Number(S().notifyPort) || 47900); }

@@ -438,6 +438,7 @@ function lsRender(r) {
     ol.innerHTML = L('<li>Pierwszy raz? Zainstaluj na telefonie darmową aplikację <b>LocalSend</b> (App Store / Google Play).</li><li>Otwórz ją — telefon pojawi się tutaj jako przycisk. Bez skanowania kodu.</li><li>Telefon i komputer w tej samej sieci Wi-Fi.</li>',
       '<li>First time? Install the free <b>LocalSend</b> app on your phone (App Store / Google Play).</li><li>Open it — the phone shows up here as a button. No code to scan.</li><li>Phone and computer on the same Wi-Fi.</li>');
     box.append(ol);
+    if (lsMsg) box.append(lsText('div', 'ls-hint', lsMsg)); // błąd z ostatniej próby nie znika przy odświeżeniu listy
   }
 }
 async function lsRefresh() {
