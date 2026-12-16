@@ -1580,6 +1580,15 @@ async function onTrack(m) {
         if (m.end > 30) list.sort((a, b) => Math.abs((a.duration || 0) - m.end) - Math.abs((b.duration || 0) - m.end));
         const best = list[0];
         if (best && (!(m.end > 30) || Math.abs((best.duration || m.end) - m.end) <= 8)) synced = best.syncedLyrics;
+        // Spotify (SMTC w Windowsie) podaje za krótką długość — „23” 4:11 jako 4:04, inny utwór 3:35 jako 3:17 — a LRCLIB
+        // bywa ze złą długością przy dobrym tekście. Wtedy liczy się ten sam tytuł (’ = ') i to, że ostatnia linijka
+        // wypada w okolicy końca utworu (do 25 s po końcu podanym przez Spotify, do 40 s przed nim)
+        if (!synced && m.end > 30) {
+          const norm = s => clean(s).toLowerCase().replace(/[’‘`´]/g, "'").replace(/[^\p{L}\p{N}']+/gu, ' ').trim();
+          const lastT = x => { const all = [...x.syncedLyrics.matchAll(/^\[(\d+):(\d+(?:\.\d+)?)\]/gm)]; return all.length ? +all[all.length - 1][1] * 60 + +all[all.length - 1][2] : 0; };
+          const fit = list.filter(x => norm(x.trackName) === norm(m.title)).map(x => ({ x, d: m.end - lastT(x) })).filter(o => o.d >= -25 && o.d <= 40).sort((a, b) => Math.abs(a.d) - Math.abs(b.d))[0];
+          if (fit) synced = fit.x.syncedLyrics;
+        }
       }
     }
   } catch {}
