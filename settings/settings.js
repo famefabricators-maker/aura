@@ -445,7 +445,7 @@ function rowEl(r) {
         };
         addr(L('Adres do skrótu (działa też po zmianie IP):', 'Address for the shortcut (keeps working when the IP changes):'), i.up);
         if (i.ipUp && i.ipUp !== i.up) addr(L('Zapasowy adres IP:', 'Backup IP address:'), i.ipUp);
-        side.append(el('small', '', L('Skrót: Skróty → + → ⓘ „Pokaż w arkuszu udostępniania” → „Powtórz z każdym” (Dane wejściowe skrótu) → w środku „Pobierz zawartość URL”: ten adres, POST, Treść: Formularz, pole Plik „file” = Powtarzany element.', 'Shortcut: Shortcuts → + → ⓘ “Show in Share Sheet” → “Repeat with Each” (Shortcut Input) → inside it “Get Contents of URL”: this address, POST, Body: Form, File field “file” = Repeat Item.')));
+        side.append(el('small', '', L('Skrót: Skróty → + → ⓘ „Pokaż w arkuszu udostępniania” → „Powtarzaj dla każdej rzeczy” (Dane wejściowe skrótu) → w środku „Pobierz zawartość URL”: ten adres, POST, Treść: Formularz, pole Plik „file” = Powtarzana rzecz.', 'Shortcut: Shortcuts → + → ⓘ “Show in Share Sheet” → “Repeat with Each” (Shortcut Input) → inside it “Get Contents of URL”: this address, POST, Body: Form, File field “file” = Repeat Item.')));
         if (i.publicNet) {
           const w = el('div', 'share-warn'); w.append(el('span', '', L('Twoja sieć jest ustawiona jako „Publiczna” — Windows może blokować telefon. Przestaw ją na „Prywatną”, a przy pytaniu zapory kliknij „Zezwól”.', 'Your network is set to “Public” — Windows may block the phone. Switch it to “Private”, and click “Allow” when the firewall asks.')));
           const b = el('button', 'btn ghost', L('Ustawienia Wi-Fi', 'Wi-Fi settings')); b.onclick = () => W.send('open-uri', 'ms-settings:network-wifi'); w.append(b); side.append(w);
