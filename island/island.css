@@ -216,7 +216,8 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 11px;
 .ftile { width: 84px; flex: none; padding: 8px 6px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; gap: 5px; cursor: grab; position: relative; background: var(--row); }
 .ftile:hover { background: var(--row-hi); }
 .ftile img { width: 44px; height: 44px; object-fit: contain; border-radius: 6px; pointer-events: none; }
-.ftile span { font-size: 11px; text-align: center; width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ftile span { font-size: 11px; line-height: 1.2; text-align: center; width: 100%; overflow: hidden; word-break: break-all; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.ftile:has(img) span { -webkit-line-clamp: 1; } /* z miniaturą mieści się jedna linijka */
 .ftile small { font-size: 9.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .ftile .x { position: absolute; top: 3px; right: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--surface); display: none; place-items: center; color: var(--fg); }
 .ftile:hover .x { display: grid; }

@@ -391,7 +391,7 @@ function renderShelf() {
   for (const f of files) {
     const t = el('div', 'ftile'); t.draggable = true; t.title = L(`${f.path}\nDwuklik: otwórz · prawy przycisk: folder i konwersja zdjęć`, `${f.path}\nDouble-click: open · right-click: folder and image conversion`);
     if (f.thumb) { const img = el('img'); img.src = f.thumb; img.alt = ''; t.append(img); } else t.append(el('span', 'ico', I.svg('file')));
-    t.append(txt('span', '', f.name)); if (f.info) t.append(txt('small', 'mono', f.info));
+    t.append(txt('span', '', midName(f.name, f.thumb ? 13 : 24))); if (f.info) t.append(txt('small', 'mono', f.info));
     const x = el('button', 'x', I.svg('x')); x.title = L('Zdejmij z półki', 'Remove from shelf'); x.onclick = async e => { e.stopPropagation(); setFiles(await W.invoke('file-remove', f.path)); }; t.append(x);
     t.ondblclick = () => W.send('file-open', f.path);
     t.oncontextmenu = e => { e.preventDefault(); W.send('file-menu', f.path); }; // pokaż w folderze, konwersja zdjęć
@@ -402,6 +402,8 @@ function renderShelf() {
   $('#shTitle').textContent = files.length ? L(`Półka · ${files.length} ${files.length === 1 ? 'plik' : (files.length % 10 >= 2 && files.length % 10 <= 4 && (files.length % 100 < 12 || files.length % 100 > 14)) ? 'pliki' : 'plików'}`, `Shelf · ${files.length} ${files.length === 1 ? 'file' : 'files'}`) : L('Półka', 'Shelf');
   $('#shClear').style.display = files.length ? '' : 'none';
 }
+// długa nazwa: skrót w środku, żeby końcówka z rozszerzeniem zawsze była widać (pełna nazwa w podpowiedzi)
+const midName = (n, max = 24) => { n = String(n || ''); if (n.length <= max) return n; const ext = (n.match(/\.[^.\s]{1,6}$/) || [''])[0], keep = max - ext.length - 1; return n.slice(0, Math.ceil(keep * 0.6)) + '…' + n.slice(n.length - ext.length - Math.floor(keep * 0.4)); };
 function setFiles(l) { files = l || []; renderShelf(); }
 W.on('files', setFiles);
 $('#shClear').onclick = async () => setFiles(await W.invoke('files-clear'));
