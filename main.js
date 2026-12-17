@@ -35,7 +35,18 @@ const fileIcon = (p, opts = { size: 'large' }) => (process.platform === 'darwin'
 process.on('uncaughtException', e => logError('wyjątek', e));
 process.on('unhandledRejection', e => logError('obietnica', e));
 app.on('render-process-gone', (_, wc, d) => logError('okno', `${d.reason} (${d.exitCode}) ${wc && wc.getURL().split('/').slice(-2).join('/')}`));
-app.on('child-process-gone', (_, d) => { if (d.reason !== 'clean-exit') logError('proces', `${d.type} ${d.reason} (${d.exitCode})`); });
+app.on('child-process-gone', (_, d) => { if (d.reason !== 'clean-exit') logError('proces', `${d.type} ${d.reason} (${d.exitCode})`); if (d.type === 'GPU') afterGpuCrash(); });
+// Po awarii procesu GPU (sterownik, wybudzenie, gra) Chromium go wznawia, ale szkło (WebGL) w wyspie i pasku zostaje
+// z utraconym kontekstem na zawsze, a przezroczyste okno paska potrafiło zostać białym pasem przez cały dół ekranu.
+// Dlatego: nowe okno paska i przeładowana wyspa (tekst piosenki wysłany jeszcze raz). Seria awarii = jedno odświeżenie.
+let gpuFixT = 0;
+function afterGpuCrash() {
+  clearTimeout(gpuFixT);
+  gpuFixT = setTimeout(() => {
+    try { if (taskbar) { taskbar.wokeAt = 0; taskbar.wake('awarii GPU'); } } catch {}
+    try { if (island && !island.isDestroyed()) { island.webContents.once('did-finish-load', () => setTimeout(() => { lyricsKey = ''; onTrack(sys.media); }, 1500)); island.webContents.reload(); } } catch {}
+  }, 2000);
+}
 
 app.setAppUserModelId('pl.aura.app');
 // macOS: Chromium szyfruje ciasteczka kluczem z pęku kluczy, a bez podpisu Developer ID system pytał o hasło po każdej
