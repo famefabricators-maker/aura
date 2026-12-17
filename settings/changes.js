@@ -2,6 +2,27 @@
    Nowa wersja = nowy wpis NA GÓRZE, po polsku i po angielsku. */
 window.AURA_CHANGES = [
   {
+    v: '2.2.21', date: '2026-12-17',
+    pl: [
+      'Pliki z telefonu na komputer jak AirDrop — przez darmową aplikację LocalSend (iPhone i Android). Telefon sam widzi komputer, Aura pyta na wyspie, czy przyjąć, a pliki trafiają do Pobrane\\Aura.',
+      'Półka → „Wyślij na telefon”: telefon z otwartym LocalSend pojawia się jako przycisk — bez skanowania kodu QR (kod zostaje jako zapas). Przy pierwszym razie Aura podpowiada, co zainstalować.',
+      'Półka: pliki przeciągnięte z przeglądarki, czatu albo archiwum już nie przepadają (zapisują się do Pobrane\\Aura), a nazwy plików są widoczne w całości razem z rozszerzeniem.',
+      'Launcher: wyspa nie chowa się przy przełączaniu kart, ikony skrótów są od razu, a aplikacje ze Sklepu mają swoje ikony także po aktualizacji.',
+      'Teksty piosenek znów się wczytują — Spotify podaje trochę za krótką długość utworu i Aura przez to odrzucała dobre teksty.',
+      'Pasek zadań znów chowa się pod oknem na cały ekran także po wybudzeniu monitora (ekrany ze skalowaniem, np. 150%).',
+      'Po awarii sterownika grafiki szkło na wyspie i pasku wraca samo, a pasek nie zostaje białym pasem na dole ekranu.',
+    ],
+    en: [
+      'Files from your phone to the PC like AirDrop — via the free LocalSend app (iPhone and Android). The phone finds the computer by itself, Aura asks on the island whether to accept, and files go to Downloads\\Aura.',
+      'Shelf → “Send to phone”: a phone with LocalSend open shows up as a button — no QR code to scan (the code stays as a fallback). The first time, Aura tells you what to install.',
+      'Shelf: files dragged from a browser, chat or archive are no longer lost (they’re saved to Downloads\\Aura), and file names show in full with their extension.',
+      'Launcher: the island no longer hides when you switch tabs, shortcut icons appear right away, and Store apps keep their icons after updates.',
+      'Song lyrics load again — Spotify reports a slightly too short track length, which made Aura reject correct lyrics.',
+      'The taskbar hides under a full-screen window again, also after the monitor wakes up (scaled displays, e.g. 150%).',
+      'After a graphics driver crash the glass on the island and taskbar comes back by itself, and the taskbar no longer stays as a white strip at the bottom of the screen.',
+    ],
+  },
+  {
     v: '2.2.20', date: '2026-12-14',
     pl: [
       'Motyw szkła: równe, czyste rogi na wyspie (także gdy gra muzyka) i na pasku zadań — bez kolorowych zadziorów i dziwnych zawirowań.',
