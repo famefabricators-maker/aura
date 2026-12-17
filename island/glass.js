@@ -161,8 +161,11 @@ window.WyspaGL = (() => {
       off -= vec2(n.x * (field + corner) - n.y * ripple, n.y * (field + corner) + n.x * ripple) * W0;
       // „uszy” (wklęsłe zaokrąglenia przy krawędzi ekranu): bez soczewki, refleksu i rozszczepienia barw — ich normalne
       // są odwrócone i załamanie dawało tam różnokolorowe drzazgi; zostaje czyste matowe szkło
+      // Wygaszanie zaczyna się już ok. 10 px wewnątrz boku i obejmuje całą wysokość ucha: bok wyspy przechodzi tam w ucho,
+      // a soczewka liczona do łuku ucha dawała przy łączeniu pionową, ciemno-kolorową smugę (róg wyglądał na doklejony)
       float earE = u_island > 0.5 ? 0.0 : min(u_ear, u_size.y * 0.5);
-      float earK = earE > 0.5 ? smoothstep(0.0, 2.0, max(u_pos.x - p.x, p.x - (u_pos.x + u_size.x))) : 0.0;
+      float earX = max(u_pos.x - p.x, p.x - (u_pos.x + u_size.x));
+      float earK = earE > 0.5 ? smoothstep(-10.0, 1.0, earX) * (1.0 - smoothstep(earE, earE + 8.0, p.y)) : 0.0;
       off *= 1.0 - earK;
       if (u_flip > 0.5) { off.y = -off.y; n.y = -n.y; } // z powrotem do prawdziwych współrzędnych ekranu
       float edge = smoothstep(0.0, 1.0, 1.0 - x) * (1.0 - earK);
