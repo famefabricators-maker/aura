@@ -76,10 +76,17 @@ public static class AuraTaskbar {
   // Wszystko w prawdziwych pikselach ekranu (proces „DPI aware”); wysokość przelicza Aura wg skalowania ekranu.
   [DllImport("user32.dll")] static extern int GetSystemMetrics(int i);
   [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr c);
   static IntPtr appBar = IntPtr.Zero;
-  public static void DpiAware() { SetProcessDPIAware(); } // prostokąty okien i ekranu w prawdziwych pikselach
-  public static void Reserve(long hv, int height) {
+  // Prostokąty okien i ekranu w prawdziwych pikselach. Samo SetProcessDPIAware zapamiętuje skalę z chwili startu:
+  // pomocnik uruchomiony, gdy monitor na moment był w 100% (wybudzenie, ponowne podłączenie), dostawał potem przy 150%
+  // okna pomniejszone 1,5 raza — zmaksymalizowane okno „nie sięgało” paska i pasek się nie chował. Per-monitor v2 tego nie ma.
+  public static void DpiAware() {
+    try { if (SetProcessDpiAwarenessContext(new IntPtr(-4))) return; } catch { }
     SetProcessDPIAware();
+  }
+  public static void Reserve(long hv, int height) {
+    DpiAware();
     IntPtr h = new IntPtr(hv);
     var d = new APPBARDATA(); d.cbSize = Marshal.SizeOf(typeof(APPBARDATA)); d.hWnd = h;
     if (appBar != h) { Unreserve(); d.uCallbackMessage = 0x8000 + 77; SHAppBarMessage(0 /*ABM_NEW*/, ref d); appBar = h; }
