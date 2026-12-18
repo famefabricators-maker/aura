@@ -18,6 +18,7 @@ else {
 }
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
 [WyspaWin]::Init()
+[WyspaVolKeys]::Start()  # powiadomienia o zmianie glosnosci (pasek na wyspie bez czekania na odpytanie)
 
 function Out-Line($obj) {
   [Console]::Out.WriteLine(($obj | ConvertTo-Json -Compress -Depth 4))
@@ -161,6 +162,7 @@ function Handle($line) {
     'seek' { if ($s) { $null = $s.TryChangePlaybackPositionAsync([long]([double]$m.s * 10000000)) }; $script:force = $true }
     'vol' { [WyspaAudio]::SetLevel(0, [float]$m.v) }
     'mute' { [WyspaAudio]::SetMute(0, [bool]$m.on) }
+    'volkeys' { [WyspaVolKeys]::SetKeys([bool]$m.on) }  # klawisze glosnosci obsluguje Aura (bez okienka Windows)
     'micmute' { [WyspaAudio]::MuteAllMics([bool]$m.on) }
     'pick' { Out-Line @{ t = 'color'; hex = [WyspaWin]::PickColor() } }
     'bright' { Set-Bright ([int]$m.v); Out-Line (@{ t = 'bright' } + (Get-Bright)) }
@@ -199,6 +201,14 @@ function ConvertTo-Use([string]$s) {
   }
 }
 
+function Check-Vol {
+  $v = [WyspaAudio]::State(0)
+  if ($v -ne $script:lastVol) {
+    $script:lastVol = $v
+    if ($v) { $p = $v.Split('|'); Out-Line @{ t = 'vol'; level = [double]::Parse($p[0], [Globalization.CultureInfo]::InvariantCulture); mute = ($p[1] -eq '1'); name = $p[2]; id = $p[3] } }
+  }
+}
+
 $stdin = New-Object System.IO.StreamReader ([Console]::OpenStandardInput()), ([System.Text.Encoding]::UTF8)
 $readTask = $stdin.ReadLineAsync()
 $lastMedia = ''; $lastKey = ''; $thumbTries = 0
@@ -227,11 +237,7 @@ while ($true) {
   if ($cv -ge 0 -and $cv -ne $script:lastCov) { $script:lastCov = $cv; Out-Line @{ t = 'covered'; on = ($cv -eq 1) } }
 
   # glosnosc i mikrofon
-  $v = [WyspaAudio]::State(0)
-  if ($v -ne $lastVol) {
-    $lastVol = $v
-    if ($v) { $p = $v.Split('|'); Out-Line @{ t = 'vol'; level = [double]::Parse($p[0], [Globalization.CultureInfo]::InvariantCulture); mute = ($p[1] -eq '1'); name = $p[2]; id = $p[3] } }
-  }
+  Check-Vol
   if ($tick % 2 -eq 0) {
     $mv = [WyspaAudio]::State(1)
     if ($mv -ne $lastMic) {
@@ -314,6 +320,13 @@ while ($true) {
   }
   if ($tick % 300 -eq 150) { [WyspaWin]::Trim(); [WyspaWin]::TrimPid($script:ownPid) }  # pomocnik i proces główny Aury  # ok. co minutę: oddaj systemowi nieużywaną pamięć
   $tick++
-  # czekaj do 200 ms, ale obudź się od razu, gdy przyjdzie komenda (płynna głośność i przewijanie)
-  [void]$readTask.Wait(200)
+  # czekaj do 200 ms, ale obudź się od razu, gdy przyjdzie komenda (płynna głośność i przewijanie);
+  # zmiana głośności (klawisz, kółko na słuchawkach) od razu idzie na wyspę, bez reszty pętli
+  $until = [Environment]::TickCount + 200
+  while ($true) {
+    $left = $until - [Environment]::TickCount
+    if ($left -le 0) { break }
+    if ([WyspaVolKeys]::Wait($readTask, $left) -ne 1) { break }
+    Check-Vol
+  }
 }

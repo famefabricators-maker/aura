@@ -602,16 +602,31 @@ function devCapsule() {
 
 // ---------- HUD ----------
 let hudTimer = null;
+// Wypełnienie paska dojeżdża do poziomu płynnie (wykładniczo, ok. 60 ms), zawsze od tego, co widać — przy trzymanym
+// klawiszu głośności cele przychodzą co kilkanaście ms i pasek sunie, zamiast skakać i zaczynać przejście CSS od nowa.
+// Także przy „Ogranicz ruch”: to tylko krótkie dociągnięcie paska za klawiszem, nie animacja przesuwająca wyspę.
+let fillCur = 0, fillGoal = 0, fillRaf = 0, fillT = 0;
+function hudFillTo(v) {
+  fillGoal = v;
+  if (!fillRaf) { fillT = 0; fillRaf = requestAnimationFrame(hudFillStep); }
+}
+function hudFillStep(t) {
+  const dt = fillT ? Math.min(0.05, (t - fillT) / 1000) : 1 / 60; fillT = t;
+  fillCur += (fillGoal - fillCur) * (1 - Math.exp(-dt / 0.06));
+  if (Math.abs(fillGoal - fillCur) < 0.002) fillCur = fillGoal;
+  $('#hFill').style.transform = `scaleX(${fillCur})`;
+  fillRaf = fillCur === fillGoal ? 0 : requestAnimationFrame(hudFillStep);
+}
 function showHud(h) {
   if (st.open || st.alert) return;
   st.hud = h;
-  const icon = $('#hIcon'), bar = $('#hBar'), fill = $('#hFill'), text = $('#hText'), dot = $('#hDot');
+  const icon = $('#hIcon'), bar = $('#hBar'), text = $('#hText'), dot = $('#hDot');
   // pasek zostaje włączony między kolejnymi naciśnięciami (głośność/jasność) — wcześniej znikał na chwilę i wypełnienie
   // skakało bez animacji; ikona podmieniana tylko przy zmianie
   const barKind = h.kind === 'volume' || h.kind === 'bright';
   if (!barKind) { bar.classList.remove('on'); delete $('#hIcon').dataset.ico; } // inne okienka podmieniają ikonę same
   text.textContent = ''; dot.className = 'hdot'; dot.style.background = '';
-  const setBar = (lvl, ico) => { if (icon.dataset.ico !== ico) { icon.dataset.ico = ico; icon.innerHTML = I.svg(ico); } bar.classList.add('on'); fill.style.transform = `scaleX(${Math.max(0, Math.min(1, lvl))})`; };
+  const setBar = (lvl, ico) => { if (icon.dataset.ico !== ico) { icon.dataset.ico = ico; icon.innerHTML = I.svg(ico); } bar.classList.add('on'); hudFillTo(Math.max(0, Math.min(1, lvl))); };
   switch (h.kind) {
     case 'volume': setBar(h.mute ? 0 : h.level, h.mute || h.level === 0 ? 'volMute' : 'vol'); break;
     case 'bright': setBar(h.level, 'sun'); break;

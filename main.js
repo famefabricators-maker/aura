@@ -179,6 +179,13 @@ function applyVisibility() {
   if (show && !island.isVisible()) { island.showInactive(); island.setAlwaysOnTop(true, 'screen-saver'); }
   if (!show && island.isVisible()) island.hide();
   updateTray();
+  configureWinKeys();
+}
+// Windows: klawisze głośności przejmuje Aura — sama zmienia poziom i pokazuje pasek na wyspie, okienko Windows się nie pojawia.
+// Tylko gdy wyspa jest widoczna (schowana pod grą/filmem albo z zasobnika: klawisze wracają do Windows, żeby było jakiekolwiek okienko).
+function configureWinKeys() {
+  if (IS_MAC || !helper.setVolKeys) return;
+  helper.setVolKeys(S().macHudKeys !== false && !!S().hudVolume && !userHidden && !fsHidden);
 }
 
 // Pozycja kursora dla szkła: przechwytywanie ekranu zawiera kursor, więc szkło go zamalowuje.
@@ -274,7 +281,7 @@ function applySettings(patch) {
   if (k.includes('claudeUsage')) refreshClaudeUsage(true);
   if (k.includes('appNotifications')) configureToasts();
   if (k.includes('lyrics')) { lyricsKey = ''; if (S().lyrics) onTrack(sys.media); else send('lyrics', null); } // włączone w trakcie utworu: tekst od razu
-  if (k.some(x => ['hudVolume', 'hudBrightness', 'macHudKeys'].includes(x))) configureMacKeys();
+  if (k.some(x => ['hudVolume', 'hudBrightness', 'macHudKeys'].includes(x))) { configureMacKeys(); configureWinKeys(); }
   if (k.includes('devBattery')) configureDevBattery();
   if (taskbar && ['surface', 'glassBlur', 'glassInShots', 'accent', 'accentColor'].some(x => k.includes(x))) taskbar.push(); // pasek „jak wyspa”
   if (k.includes('dock')) configureDock(); else if (k.some(x => /^dock[A-Z]/.test(x))) { if (taskbar) taskbar.push(); if (k.includes('dockSize')) place(); }
@@ -1867,6 +1874,7 @@ app.whenReady().then(async () => {
   createIsland();
   if ('edgeBottom' in helper) helper.edgeBottom = S().edge === 'bottom'; // pomocnik sprawdza zasłonięcie właściwej krawędzi
   helper.start();
+  configureWinKeys();
   startEndpoint();
   configureReceive();
   configureLocalSend();

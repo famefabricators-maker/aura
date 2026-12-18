@@ -685,3 +685,119 @@ public static class WyspaFocus {
     return true;
   }
 }
+
+// ---------- klawisze głośności (Windows) ----------
+// Aura przejmuje klawisze głośności: sama zmienia poziom o 2% (jak Windows) i pokazuje pasek na wyspie, a klawisz nie
+// dociera do Eksploratora — systemowe okienko głośności się wtedy nie pokazuje. Wyłączone (albo wyspa schowana pod grą):
+// klawisze działają po staremu. Do tego Core Audio zgłasza każdą zmianę głośności (klawisz, kółko na słuchawkach, mikser),
+// więc pomocnik budzi się od razu, zamiast odpytywać co 200 ms — pasek na wyspie nadąża za trzymanym klawiszem.
+[ComImport, Guid("657804FA-D6AD-4496-8A60-352752AF4F89"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+public interface IAudioEndpointVolumeCallback { [PreserveSig] int OnNotify(IntPtr data); }
+public class WyspaVolCallback : IAudioEndpointVolumeCallback {
+  public int OnNotify(IntPtr data) { WyspaVolKeys.Changed.Set(); return 0; }
+}
+public static class WyspaVolKeys {
+  public static readonly System.Threading.AutoResetEvent Changed = new System.Threading.AutoResetEvent(false);
+  static readonly System.Threading.AutoResetEvent work = new System.Threading.AutoResetEvent(false);
+  static readonly object q = new object();
+  static int pendSteps, pendMute;
+  static volatile bool enabled;
+  static System.Threading.Thread worker, hookThread;
+  static uint hookTid;
+  static IntPtr hook = IntPtr.Zero;
+  delegate IntPtr HookProc(int code, IntPtr w, IntPtr l);
+  static HookProc procRef;
+  [StructLayout(LayoutKind.Sequential)] struct MSG { public IntPtr h; public uint m; public IntPtr w, l; public uint t; public int x, y; }
+  [DllImport("user32.dll", SetLastError = true)] static extern IntPtr SetWindowsHookEx(int id, HookProc f, IntPtr mod, uint tid);
+  [DllImport("user32.dll")] static extern bool UnhookWindowsHookEx(IntPtr h);
+  [DllImport("user32.dll")] static extern IntPtr CallNextHookEx(IntPtr h, int code, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] static extern int GetMessage(out MSG m, IntPtr h, uint a, uint b);
+  [DllImport("user32.dll")] static extern bool PostThreadMessage(uint tid, uint m, IntPtr w, IntPtr l);
+  [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+  [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr GetModuleHandle(string name);
+
+  // powiadomienia o zmianie głośności — od startu pomocnika
+  public static void Start() {
+    if (worker != null) return;
+    worker = new System.Threading.Thread(Work); worker.IsBackground = true;
+    worker.SetApartmentState(System.Threading.ApartmentState.MTA); worker.Start();
+  }
+  // przechwytywanie klawiszy: włącz / wyłącz (hak zdejmowany, gdy niepotrzebny)
+  public static void SetKeys(bool on) {
+    Start();
+    enabled = on;
+    if (on && hookThread == null) {
+      hookThread = new System.Threading.Thread(HookLoop); hookThread.IsBackground = true; hookThread.Start();
+    } else if (!on && hookThread != null) {
+      if (hookTid != 0) PostThreadMessage(hookTid, 0x0012, IntPtr.Zero, IntPtr.Zero); // WM_QUIT
+      hookThread = null;
+    }
+  }
+  public static bool KeysActive() { return enabled && hook != IntPtr.Zero; }
+  // czekanie pętli pomocnika: 0 = komenda z Aury, 1 = zmiana głośności, 258 = upłynął czas
+  public static int Wait(System.Threading.Tasks.Task t, int ms) {
+    return System.Threading.WaitHandle.WaitAny(new System.Threading.WaitHandle[] { ((IAsyncResult)t).AsyncWaitHandle, Changed }, ms);
+  }
+
+  static void HookLoop() {
+    hookTid = GetCurrentThreadId();
+    procRef = Proc;
+    hook = SetWindowsHookEx(13, procRef, GetModuleHandle(null), 0); // WH_KEYBOARD_LL
+    MSG m;
+    while (hook != IntPtr.Zero && GetMessage(out m, IntPtr.Zero, 0, 0) > 0) { }
+    if (hook != IntPtr.Zero) UnhookWindowsHookEx(hook);
+    hook = IntPtr.Zero; hookTid = 0;
+  }
+  static IntPtr Proc(int code, IntPtr w, IntPtr l) {
+    if (code >= 0 && enabled) {
+      int vk = Marshal.ReadInt32(l);
+      if (vk == 0xAD || vk == 0xAE || vk == 0xAF) {  // wycisz, ciszej, głośniej
+        int msg = (int)w;
+        if (msg == 0x0100 || msg == 0x0104) {        // naciśnięcie (też powtórzenia przy trzymaniu)
+          lock (q) { if (vk == 0xAD) pendMute ^= 1; else pendSteps += vk == 0xAF ? 1 : -1; }
+          work.Set();
+        }
+        return (IntPtr)1;                             // puszczenie też połykamy — Eksplorator nie widzi klawisza
+      }
+    }
+    return CallNextHookEx(hook, code, w, l);
+  }
+
+  static void Work() {
+    IMMDeviceEnumerator en = null; IAudioEndpointVolume vol = null; string id = null;
+    var cb = new WyspaVolCallback(); IntPtr cbPtr = IntPtr.Zero;
+    for (bool first = true; ; first = false) {
+      if (!first) work.WaitOne(1500); // co 1,5 s: czy zmieniło się domyślne urządzenie (słuchawki ↔ głośniki)
+      try {
+        if (en == null) en = (IMMDeviceEnumerator)new MMDeviceEnumeratorCom();
+        IMMDevice dev; string nid = null;
+        if (en.GetDefaultAudioEndpoint(0, 0, out dev) == 0 && dev != null) dev.GetId(out nid);
+        if (nid != id || vol == null) {
+          if (vol != null && cbPtr != IntPtr.Zero) { try { vol.UnregisterControlChangeNotify(cbPtr); } catch { } }
+          vol = null; id = nid;
+          if (dev != null && nid != null) {
+            Guid iid = typeof(IAudioEndpointVolume).GUID; object o;
+            dev.Activate(ref iid, 23, IntPtr.Zero, out o);
+            vol = (IAudioEndpointVolume)o;
+            if (cbPtr == IntPtr.Zero) cbPtr = Marshal.GetComInterfaceForObject(cb, typeof(IAudioEndpointVolumeCallback));
+            vol.RegisterControlChangeNotify(cbPtr);
+          }
+          Changed.Set();
+        }
+        int steps, mute;
+        lock (q) { steps = pendSteps; mute = pendMute; pendSteps = 0; pendMute = 0; }
+        if (vol != null && (steps != 0 || mute != 0)) {
+          Guid g = Guid.Empty; bool muted;
+          if (mute != 0) { vol.GetMute(out muted); vol.SetMute(!muted, ref g); }
+          if (steps != 0) {
+            float lv; vol.GetMasterVolumeLevelScalar(out lv);
+            float nv = (float)Math.Max(0.0, Math.Min(1.0, (Math.Round(lv * 50) + steps) / 50.0));
+            vol.SetMasterVolumeLevelScalar(nv, ref g);
+            vol.GetMute(out muted); if (muted && nv > 0) vol.SetMute(false, ref g); // jak Windows: zmiana poziomu wyłącza wyciszenie
+          }
+          Changed.Set();
+        }
+      } catch { vol = null; id = null; en = null; }
+    }
+  }
+}
