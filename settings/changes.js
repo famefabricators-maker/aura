@@ -2,6 +2,11 @@
    Nowa wersja = nowy wpis NA GÓRZE, po polsku i po angielsku. */
 window.AURA_CHANGES = [
   {
+    v: '2.2.22', date: '2026-12-18',
+    pl: ['Motyw szkła, kształt Notch (także Mac z notchem): wklęsłe rogi przy krawędzi ekranu gładko przechodzą w bok wyspy — bez jasnej, a przy prawdziwym szkle tęczowej smugi na łączeniu.'],
+    en: ['Glass theme, Notch shape (also Macs with a notch): the curved corners at the screen edge now flow smoothly into the side of the island — no more bright (or, with real glass, rainbow) streak at the join.'],
+  },
+  {
     v: '2.2.21', date: '2026-12-17',
     pl: [
       'Pliki z telefonu na komputer jak AirDrop — przez darmową aplikację LocalSend (iPhone i Android). Telefon sam widzi komputer, Aura pyta na wyspie, czy przyjąć, a pliki trafiają do Pobrane\\Aura.',
