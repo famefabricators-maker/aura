@@ -446,8 +446,13 @@ function capConstraints(fps = capFps()) { return { width: { max: capWidth() }, f
 // dopasowanie w locie (bez nowego strumienia), tylko gdy coś się zmieniło
 // więcej klatek od razu (otwieranie wyspy bez przycięć), mniej — dopiero po 1,5 s spokoju (okno przesuwane nad wyspą
 // przełączało stan zasłonięcia kilka razy na sekundę, a każda zmiana przestawia przechwytywanie)
-let capTuneT = 0;
+let capTuneT = 0, capLow = false;
 function tuneCapture() {
+  // koniec cienkiej linii / schowania (okno zjechało z wyspy): od razu najnowsza klatka ekranu — w trybie oszczędnym
+  // szkło brało obraz co 260 ms i po podniesieniu okna chwilę pokazywało pod sobą jeszcze to okno
+  const low = lowCap();
+  if (capLow && !low && capVideo && capVideo.readyState >= 2) { try { WyspaGL.uploadFrame(captureRegion(), recentCursors()); kick(); } catch {} }
+  capLow = low;
   const vt = capStream && capStream.getVideoTracks()[0]; if (!vt || vt.readyState !== 'live') return;
   const key = capWidth() + 'x' + capFps(); if (key === capApplied) return;
   const apply = () => { const k = capWidth() + 'x' + capFps(); if (k === capApplied) return; capApplied = k; vt.applyConstraints(capConstraints()).catch(() => { capApplied = ''; }); };

@@ -179,9 +179,18 @@ function stopCap() {
   if (gStream) gStream.getTracks().forEach(t => t.stop());
   gStream = null; if (gVideo) { gVideo.remove(); gVideo = null; } try { WyspaGL.setVideo(null); } catch {}
 }
+// schowany pasek: 1 kl/s, ale dopiero po 3 s — okno przeciągnięte nad pasek i zaraz podniesione zostawiało szkło
+// na 1 kl/s, więc po wysunięciu pod spodem jeszcze przez chwilę był stary obraz (z tym oknem). Powrót do 30 — od razu.
+let gTuneT = 0, gWasHidden = false;
 function tuneFps() {
-  const want = S.hidden ? 1 : 30, vt = gStream && gStream.getVideoTracks()[0];
-  if (vt && want !== gFps) { gFps = want; vt.applyConstraints({ width: { max: 960 }, frameRate: { ideal: want, max: 30 } }).catch(() => {}); }
+  const vt = gStream && gStream.getVideoTracks()[0]; if (!vt) return;
+  const apply = () => { const w = S.hidden ? 1 : 30; if (w !== gFps) { gFps = w; vt.applyConstraints({ width: { max: 960 }, frameRate: { ideal: w, max: 30 } }).catch(() => {}); } };
+  const want = S.hidden ? 1 : 30;
+  if (want >= gFps) { clearTimeout(gTuneT); gTuneT = 0; if (want > gFps) apply(); }
+  else if (!gTuneT) gTuneT = setTimeout(() => { gTuneT = 0; apply(); }, 3000); // render co chwilę nie przesuwa terminu
+  // pasek wraca: od razu najnowsza klatka (gdy schowany, klatki nie trafiały do szkła)
+  if (gWasHidden && !S.hidden && gVideo && glOk && gVideo.readyState >= 2) { try { WyspaGL.uploadFrame(gRegion(), gRecent()); gDraw(); } catch {} }
+  gWasHidden = !!S.hidden;
 }
 // wycinek ekranu: dolny pas z paskiem (+ zapas na załamanie przy krawędzi)
 function gRegion() {
