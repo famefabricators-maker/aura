@@ -436,9 +436,13 @@ W.on('wake', () => { capRetry = 0; restartCapture(); });
 // szerokość obrazu ekranu: 1280 px wystarcza do rozmycia; przy prawie przezroczystym szkle 1920 (bez mydła)
 // mocne rozmycie nie potrzebuje ostrego obrazu: mniejszy obraz = mniej pamięci i pracy (domyślne 50% → 960 px)
 const capWidth = () => { const b = st.S.glassBlur ?? 50; return Math.min((st.screen && st.screen.w) || 1920, b < 12 ? 1920 : b < 35 ? 1280 : 960); };
-// klatki: otwarta wyspa / animacja 30, zwinięta 15, cienka linia pod oknem albo schowana 2
-const capFps = () => (st.open || animating) ? 30 : ((st.covered && !st.open) || st.mode === 'hidden' || st.mode === 'slim') ? 2 : 15;
-function capConstraints() { return { width: { max: capWidth() }, frameRate: { ideal: capFps(), max: 30 } }; }
+// klatki: wyspa widoczna (pigułka, karta, baner, animacja) 30, cienka linia pod oknem albo schowana 2.
+// Wcześniej zasłonięcie oknem dawało 2 kl/s także wtedy, gdy na wyspie wyskakiwał baner — tło pod szkłem skakało.
+const lowCap = () => !animating && !st.open && (st.mode === 'hidden' || st.mode === 'slim');
+const capFps = () => lowCap() ? 2 : 30;
+// fps: przy tworzeniu strumienia zawsze maksimum — Chromium trzyma liczbę klatek z chwili startu przechwytywania
+// i applyConstraints potrafi ją potem tylko zmniejszyć (start przy zwiniętej wyspie = na zawsze 15 kl/s, nawet przy otwartej)
+function capConstraints(fps = capFps()) { return { width: { max: capWidth() }, frameRate: { ideal: fps, max: 30 } }; }
 // dopasowanie w locie (bez nowego strumienia), tylko gdy coś się zmieniło
 // więcej klatek od razu (otwieranie wyspy bez przycięć), mniej — dopiero po 1,5 s spokoju (okno przesuwane nad wyspą
 // przełączało stan zasłonięcia kilka razy na sekundę, a każda zmiana przestawia przechwytywanie)
@@ -480,8 +484,8 @@ async function ensureCapture() {
       // ok. 1,5 rdzenia przy przeciąganiu okien i ekran przestawał być płynny; rozmycie i tak nie potrzebuje ostrości
       if (capBusy) return; // prośba o obraz już trwa (ponowienie, wybudzenie i zmiana ustawień naraz dawały dwa strumienie)
       capBusy = true;
-      try { capStream = await navigator.mediaDevices.getDisplayMedia({ video: capConstraints(), audio: !isMac() }); } finally { capBusy = false; }
-      capApplied = '';
+      try { capStream = await navigator.mediaDevices.getDisplayMedia({ video: capConstraints(30), audio: !isMac() }); } finally { capBusy = false; }
+      capApplied = capWidth() + 'x30';
       const mine = capStream;
       capStream.getTracks().forEach(t => t.addEventListener('ended', () => { if (capStream === mine) setTimeout(() => capStream === mine && restartCapture(), 1500); }));
       const at = capStream.getAudioTracks()[0];
@@ -509,7 +513,7 @@ async function ensureCapture() {
           const now = performance.now();
           // każda klatka ekranu: przewijane obrazy pod szkłem płyną razem z tłem (wcześniej zwinięta wyspa
           // odświeżała się co 260 ms i kolory pod nią przeskakiwały); rzadko tylko jako cienka linia pod oknem
-          const busy = !(st.covered && !st.open);
+          const busy = !lowCap();
           if (busy || now - last > 260) { last = now; WyspaGL.uploadFrame(captureRegion(), recentCursors()); kick(); }
           capVideo.requestVideoFrameCallback(onFrame);
         };
@@ -519,6 +523,7 @@ async function ensureCapture() {
       if (capVideo) { capVideo.remove(); capVideo = null; WyspaGL.setVideo(null); }
       if (vt) { vt.stop(); capStream.removeTrack(vt); }
     }
+    tuneCapture(); // strumień ruszył z maksimum klatek — zejście do tylu, ile potrzeba teraz (po 1,5 s spokoju)
     capRetry = 0; // dopiero gdy wszystko ruszyło (też odtwarzanie obrazu), inaczej ponawianie kręciłoby się bez końca
   } catch (e) {
     console.warn('capture', e);

@@ -157,8 +157,11 @@ function applyLook() {
 async function startCap() {
   if (gStream) return;
   try {
-    gFps = S.hidden ? 1 : 15;
-    gStream = await navigator.mediaDevices.getDisplayMedia({ video: { width: { max: 960 }, frameRate: { ideal: gFps, max: gFps } }, audio: false });
+    // start zawsze z 30 kl/s (sufit max: 30 na stałe), potem tuneFps schodzi do 1, gdy pasek schowany — wcześniej 15 kl/s
+    // i najechanie myszą (powiększanie ikon, zamalowywanie kursora w obrazie) dawało przycinające się tło pod szkłem
+    gFps = 30;
+    gStream = await navigator.mediaDevices.getDisplayMedia({ video: { width: { max: 960 }, frameRate: { ideal: 30, max: 30 } }, audio: false });
+    tuneFps();
     if (!gLookNow().glass) return stopCap();
     gVideo = document.createElement('video'); gVideo.muted = true; gVideo.playsInline = true;
     gVideo.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none';
@@ -177,8 +180,8 @@ function stopCap() {
   gStream = null; if (gVideo) { gVideo.remove(); gVideo = null; } try { WyspaGL.setVideo(null); } catch {}
 }
 function tuneFps() {
-  const want = S.hidden ? 1 : 15, vt = gStream && gStream.getVideoTracks()[0];
-  if (vt && want !== gFps) { gFps = want; vt.applyConstraints({ width: { max: 960 }, frameRate: { ideal: want, max: want } }).catch(() => {}); }
+  const want = S.hidden ? 1 : 30, vt = gStream && gStream.getVideoTracks()[0];
+  if (vt && want !== gFps) { gFps = want; vt.applyConstraints({ width: { max: 960 }, frameRate: { ideal: want, max: 30 } }).catch(() => {}); }
 }
 // wycinek ekranu: dolny pas z paskiem (+ zapas na załamanie przy krawędzi)
 function gRegion() {
