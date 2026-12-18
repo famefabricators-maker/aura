@@ -2,6 +2,11 @@
    Nowa wersja = nowy wpis NA GÓRZE, po polsku i po angielsku. */
 window.AURA_CHANGES = [
   {
+    v: '2.2.23', date: '2026-12-18',
+    pl: ['Powiadomienie o nowej wersji pojawia się samo także na MacBooku — Aura sprawdza co 3 godziny (również gdy komputer w międzyczasie spał), po wybudzeniu i ponownie, gdy przy starcie nie było jeszcze internetu. Nie trzeba już klikać „Sprawdź teraz”.'],
+    en: ['The new-version notice now shows up by itself on MacBooks too — Aura checks every 3 hours (even if the computer slept in between), after waking up, and again if there was no internet at startup. No more clicking “Check now”.'],
+  },
+  {
     v: '2.2.22', date: '2026-12-18',
     pl: ['Motyw szkła, kształt Notch (także Mac z notchem): wklęsłe rogi przy krawędzi ekranu gładko przechodzą w bok wyspy — bez jasnej, a przy prawdziwym szkle tęczowej smugi na łączeniu.'],
     en: ['Glass theme, Notch shape (also Macs with a notch): the curved corners at the screen edge now flow smoothly into the side of the island — no more bright (or, with real glass, rainbow) streak at the join.'],
