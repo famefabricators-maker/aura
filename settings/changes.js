@@ -2,6 +2,15 @@
    Nowa wersja = nowy wpis NA GÓRZE, po polsku i po angielsku. */
 window.AURA_CHANGES = [
   {
+    v: '2.2.24', date: '2026-12-19',
+    pl: ['Windows: klawisze głośności pokazują płynny pasek na wyspie zamiast okienka Windows — Aura sama zmienia poziom (co 2%, jak system). Gdy wyspa jest schowana pod grą albo filmem, działa zwykłe okienko Windows. Można to wyłączyć: Ustawienia → Wyspa → „Zamiast okienka Windows”.',
+      'Motyw szkła: obraz pod wyspą i paskiem zadań płynie razem z tłem (30 klatek zamiast 15), także gdy na wyspie wyskakuje powiadomienie nad otwartym oknem.',
+      'Okno przeciągnięte na pasek zadań albo wyspę i zaraz podniesione — szkło od razu pokazuje pod sobą aktualny obraz, bez chwili starego widoku.'],
+    en: ['Windows: volume keys show a smooth bar on the island instead of the Windows popup — Aura changes the level itself (2% steps, like the system). When the island is hidden under a game or video, the regular Windows popup shows. You can turn it off: Settings → Island → “Instead of the Windows popup”.',
+      'Glass theme: the image under the island and the taskbar moves together with the background (30 frames instead of 15), also when a notice pops up on the island over an open window.',
+      'A window dragged onto the taskbar or the island and lifted right away — the glass shows the current image underneath at once, without a moment of the old view.'],
+  },
+  {
     v: '2.2.23', date: '2026-12-18',
     pl: ['Powiadomienie o nowej wersji pojawia się samo także na MacBooku — Aura sprawdza co 3 godziny (również gdy komputer w międzyczasie spał), po wybudzeniu i ponownie, gdy przy starcie nie było jeszcze internetu. Nie trzeba już klikać „Sprawdź teraz”.'],
     en: ['The new-version notice now shows up by itself on MacBooks too — Aura checks every 3 hours (even if the computer slept in between), after waking up, and again if there was no internet at startup. No more clicking “Check now”.'],
