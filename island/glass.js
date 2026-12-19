@@ -171,6 +171,9 @@ window.WyspaGL = (() => {
       float edge = smoothstep(0.0, 1.0, 1.0 - x) * (1.0 - earK);
       if (u_hasTex > 0.5) {
         vec2 sp = pw + u_win;
+        // ucho bierze obraz z wnętrza karty (odbicie względem boku), nie z ekranu obok: przy krawędzi ekranu obok wyspy bywa
+        // coś zupełnie innego niż pod kartą (na Macu bez notcha różowe plamy w rogach) — ucho wygląda jak przedłużenie karty
+        if (earE > 0.5 && earX > 0.0) sp.x += (p.x < c.x ? 1.0 : -1.0) * (2.0 * earX + 4.0) * (1.0 - smoothstep(earE, earE + 8.0, p.y));
         // 0% = czyste szkło (tylko załamanie), 50% = wygląd domyślny, 100% = mocno zmatowione
         // rozmycie rośnie szybko już przy małych wartościach (pierwiastek), a nie dopiero pod koniec suwaka
         float lod = (sqrt(u_blur) * 5.4 + u_open * 0.6 * u_blur) * (1.0 - edge * 0.6); // fazka mniej rozmyta: widać odbicie
@@ -187,7 +190,7 @@ window.WyspaGL = (() => {
         tint = mix(tint, 0.80, smoothstep(0.32, 0.92, lum) * (0.5 + 0.5 * u_open) * (0.55 + 0.45 * u_blur));
         tint *= 1.0 - edge * 0.5;                          // jaśniejsza fazka, żeby odbicie było widać
         col = mix(g, u_base, tint);
-        col += g * exp(-inside / 5.0) * mix(0.40, 0.14, u_soft);             // kolorowa poświata z tła wzdłuż boków
+        col += g * exp(-inside / 5.0) * mix(0.40, 0.14, u_soft) * (1.0 - earK); // kolorowa poświata z tła wzdłuż boków (nie w uszach)
       } else {
         // bez obrazu pulpitu (macOS): przydymiona tafla — lekki pionowy gradient, jaśniej przy górze
         float gy = clamp((p.y - u_pos.y) / max(u_size.y, 1.0), 0.0, 1.0);
