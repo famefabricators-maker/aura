@@ -2,6 +2,13 @@
    Nowa wersja = nowy wpis NA GÓRZE, po polsku i po angielsku. */
 window.AURA_CHANGES = [
   {
+    v: '2.2.25', date: '2026-12-19',
+    pl: ['Motyw szkła, kształt Notch: górne rogi otwartej karty przy krawędzi ekranu wyglądają jak przedłużenie karty — bez różowych plam (zwłaszcza na Macu bez notcha).',
+      'Ustawienia w motywie szkła: przełącznik „W spoczynku / Otwarta” nad podglądem ma czytelny napis zamiast białej, rozmytej plamy.'],
+    en: ['Glass theme, Notch shape: the top corners of the open card at the screen edge look like a continuation of the card — no pink blotches (especially on Macs without a notch).',
+      'Settings in the glass theme: the “At rest / Open” switch above the preview has a readable label instead of a white, blurry blob.'],
+  },
+  {
     v: '2.2.24', date: '2026-12-19',
     pl: ['Windows: klawisze głośności pokazują płynny pasek na wyspie zamiast okienka Windows — Aura sama zmienia poziom (co 2%, jak system). Gdy wyspa jest schowana pod grą albo filmem, działa zwykłe okienko Windows. Można to wyłączyć: Ustawienia → Wyspa → „Zamiast okienka Windows”.',
       'Motyw szkła: obraz pod wyspą i paskiem zadań płynie razem z tłem (30 klatek zamiast 15), także gdy na wyspie wyskakuje powiadomienie nad otwartym oknem.',
