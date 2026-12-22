@@ -5,6 +5,71 @@ using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Win32;
 
+// Obciążenie karty graficznej (liczniki Windows: każda marka, ok. 1,5 ms na odczyt) i to, czy działa gra znana Windows.
+public static class WyspaLoad {
+  [DllImport("pdh.dll", CharSet = CharSet.Unicode)] static extern int PdhOpenQueryW(string s, IntPtr u, out IntPtr q);
+  [DllImport("pdh.dll", CharSet = CharSet.Unicode)] static extern int PdhAddEnglishCounterW(IntPtr q, string p, IntPtr u, out IntPtr c);
+  [DllImport("pdh.dll")] static extern int PdhCollectQueryData(IntPtr q);
+  [DllImport("pdh.dll")] static extern int PdhCloseQuery(IntPtr q);
+  [DllImport("pdh.dll", CharSet = CharSet.Unicode)] static extern int PdhGetFormattedCounterArrayW(IntPtr c, uint f, ref int size, out int n, IntPtr buf);
+  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
+  [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+  [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool QueryFullProcessImageNameW(IntPtr h, uint f, StringBuilder s, ref int n);
+  static IntPtr q, c; static bool bad;
+  // najbardziej zajęta karta, silnik 3D, w %; -1 = brak licznika albo pierwszy odczyt
+  public static int Gpu() {
+    if (bad || IntPtr.Size != 8) return -1;
+    if (q == IntPtr.Zero) {
+      if (PdhOpenQueryW(null, IntPtr.Zero, out q) != 0 || PdhAddEnglishCounterW(q, "\\GPU Engine(*engtype_3D)\\Utilization Percentage", IntPtr.Zero, out c) != 0) { bad = true; return -1; }
+      PdhCollectQueryData(q); return -1;
+    }
+    if (PdhCollectQueryData(q) != 0) return -1;
+    int size = 0, n; PdhGetFormattedCounterArrayW(c, 0x200, ref size, out n, IntPtr.Zero);
+    if (size <= 0) return -1;
+    IntPtr b = Marshal.AllocHGlobal(size);
+    try {
+      if (PdhGetFormattedCounterArrayW(c, 0x200, ref size, out n, b) != 0) return -1;
+      var sum = new Dictionary<string, double>(); double max = 0;
+      for (int i = 0; i < n; i++) {
+        IntPtr it = new IntPtr(b.ToInt64() + i * 24);
+        if ((uint)Marshal.ReadInt32(it, 8) > 1) continue; // tylko poprawne wartości
+        string name = Marshal.PtrToStringUni(Marshal.ReadIntPtr(it)) ?? "";
+        int k = name.IndexOf("luid"), e = name.IndexOf("_phys"); if (k < 0 || e < k) continue;
+        string key = name.Substring(k, e - k); double o; sum.TryGetValue(key, out o);
+        o += BitConverter.Int64BitsToDouble(Marshal.ReadInt64(it, 16)); sum[key] = o; if (o > max) max = o;
+      }
+      return (int)Math.Round(Math.Min(100, max));
+    } finally { Marshal.FreeHGlobal(b); }
+  }
+  public static void Close() { if (q != IntPtr.Zero) { PdhCloseQuery(q); q = IntPtr.Zero; } gamePid = 0; }
+  static string PathOf(uint pid) {
+    IntPtr h = OpenProcess(0x1000, false, pid); if (h == IntPtr.Zero) return "";
+    try { var s = new StringBuilder(1024); int n = s.Capacity; return QueryFullProcessImageNameW(h, 0, s, ref n) ? s.ToString() : ""; } finally { CloseHandle(h); }
+  }
+  static HashSet<string> games; static int gamesAt; static uint gamePid; static string gamePath = "";
+  // Windows sam zapisuje, które programy uznał za gry (GameConfigStore). Gra liczy się od chwili, gdy była na wierzchu,
+  // dopóki działa — także w oknie i w tle.
+  public static string Game() {
+    if (gamePid != 0) { if (gamePath.Length > 0 && PathOf(gamePid) == gamePath) return System.IO.Path.GetFileName(gamePath); gamePid = 0; }
+    if (games == null || Environment.TickCount - gamesAt > 300000 || Environment.TickCount < gamesAt) {
+      gamesAt = Environment.TickCount; games = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+      try {
+        using (var k = Registry.CurrentUser.OpenSubKey("System\\GameConfigStore\\Children"))
+          if (k != null) foreach (string s in k.GetSubKeyNames()) using (var g = k.OpenSubKey(s)) { string p = g == null ? null : g.GetValue("MatchedExeFullPath") as string; if (!string.IsNullOrEmpty(p)) games.Add(p); }
+      } catch { }
+    }
+    uint pid; GetWindowThreadProcessId(GetForegroundWindow(), out pid); if (pid == 0) return "";
+    string path = PathOf(pid);
+    if (path.Length == 0 || !games.Contains(path)) return "";
+    string f = System.IO.Path.GetFileName(path);
+    // przeglądarki, odtwarzacze i edytory potrafią trafić na listę gier
+    if (System.Text.RegularExpressions.Regex.IsMatch(f, "^(chrome|msedge|opera|firefox|brave|vivaldi|vlc|obs64|discord|electron|aura|explorer|RobloxStudioBeta)\\.exe$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) return "";
+    gamePid = pid; gamePath = path; return f;
+  }
+}
+
 public static class WyspaWin {
   // Oddanie systemowi nieużywanej pamięci pomocnika (sprzątanie .NET + przycięcie zestawu roboczego); wołane co minutę
   [DllImport("kernel32.dll")] static extern bool SetProcessWorkingSetSize(IntPtr p, IntPtr min, IntPtr max);

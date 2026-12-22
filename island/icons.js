@@ -32,6 +32,7 @@ window.ICONS = (() => {
     airdrop: '<path d="M8.6 15.4a4.8 4.8 0 1 1 6.8 0"/><path d="M5.8 18.2a8.8 8.8 0 1 1 12.4 0"/><path d="M12 13.5l2.6 6.5H9.4z"/>',
     phone: '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
     trash: '<path d="M4.5 6.5h15M9.5 6.5V4h5v2.5M6.5 6.5l1 13h9l1-13"/>',
+    search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>',
     x: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
     pin: '<path d="M14.5 3.5 20.5 9.5l-3 1-3.5 3.5.5 4-1.5 1.5-4-4L5 19.5l-.5-.5 4.5-4-4-4L6.5 9.5l4 .5L14 6.5z"/>',
     grid: '<rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M12 4v16M4 12h16"/>',

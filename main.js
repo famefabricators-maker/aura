@@ -181,7 +181,7 @@ function createIsland() {
   applyGlassProtection();
   island.loadFile(path.join('island', 'index.html'));
   island.once('ready-to-show', applyVisibility);
-  island.on('blur', () => { hold = false; });
+  island.on('blur', () => { hold = false; if (searching) endSearch({ close: true }); });
 }
 function applyGlassProtection() {
   // Szkło czyta obraz ekranu, więc samo okno musi być niewidoczne dla przechwytywania (inaczej odbija samo siebie).
@@ -277,7 +277,7 @@ const cursorLoop = setInterval(() => {
   const realMouse = !process.env.WYSPA_SHOT || !!process.env.WYSPA_DRAGTEST; // w trybie testowym kursor nie otwiera wyspy (poza testem przeciągania)
   const hover = realMouse && inside;
   const want = pin || hold || (hover && now - insideSince >= delay) || (open && hover) || (open && realMouse && now - lastInside < 260);
-  if (want !== open) { open = want; send('open', open); }
+  if (want !== open) { open = want; if (open) rememberFg(); send('open', open); }
 }, 30);
 
 // ---------- ustawienia ----------
@@ -285,6 +285,7 @@ function applySettings(patch) {
   store.set(patch);
   const k = Object.keys(patch);
   if (k.includes('surface') || k.includes('hideFromCaptures') || k.includes('glassInShots')) applyGlassProtection();
+  if (k.some(x => ['economy', 'surface', 'glassInShots'].includes(x))) configureEconomy();
   if (k.includes('hotkeys') || k.includes('tabHotkeys')) registerHotkeys();
   if (k.includes('autostart')) setAutostart();
   // nowy język: teksty wybierane są przy starcie, więc Aura uruchamia się ponownie (pasek Windows wraca przy zamknięciu)
@@ -409,6 +410,7 @@ ipcMain.handle('settings-pos', () => { sendSettingsPos(); return true; });
 // ---------- skróty klawiszowe ----------
 const HOTKEY_ACTIONS = {
   open: () => { pin = !open; pinEntered = false; if (!pin) { open = false; send('open', false); } },
+  search: () => (searching ? endSearch({ close: true, back: true }) : openSearch()),
   hide: () => { userHidden = !userHidden; applyVisibility(); },
   playPause: () => helper.send({ c: 'media', a: 'toggle' }),
   next: () => helper.send({ c: 'media', a: 'next' }),
@@ -527,6 +529,79 @@ helper.on('fs', m => {
   applyFullscreen();
   try { if (wpState && wpState.running) { if (on) wp.pause(); else wp.resume(); } } catch {} // tapeta pauzuje pod grą
 });
+// ---------- tryb oszczędny szkła ----------
+const { Economy } = require('./lib/economy');
+const eco = new Economy(e => { both('economy', e); if (taskbar) taskbar.push(); });
+function configureEconomy() {
+  const glass = S().surface === 'glass' && !S().glassInShots;
+  if (helper.setLoad) { const on = glass && S().economy === 'auto'; helper.setLoad(on); if (!on) eco.reset(); }
+  let battery = false; try { battery = powerMonitor.isOnBatteryPower(); } catch {}
+  eco.set({ mode: S().economy, battery });
+}
+helper.on('load', m => { if (S().economy === 'auto') eco.load(m); });
+ipcMain.handle('economy-state', () => eco.state);
+
+// ---------- szukanie na wyspie ----------
+const finder = require('./lib/search');
+let searching = false, fgBefore = null, winFg = null;
+// okno, w którym ktoś pisał przed szukaniem — po Esc i po wybraniu wpisu ze schowka wraca na wierzch (Windows sam go nie przywraca)
+function fg() {
+  if (winFg || process.platform !== 'win32') return winFg;
+  try { const u = require('koffi').load('user32.dll'); winFg = { get: u.func('intptr_t GetForegroundWindow()'), set: u.func('bool SetForegroundWindow(intptr_t h)') }; } catch (e) { logError('fokus', e); }
+  return winFg;
+}
+// przy każdym otwarciu wyspy: kliknięcie lupy daje fokus wyspie, zanim szukanie ruszy, więc wtedy byłoby już za późno
+function rememberFg() { try { if (island && !island.isFocused() && fg()) fgBefore = fg().get(); } catch {} }
+function openSearch() {
+  if (searching || quitting || !island || island.isDestroyed() || fsHidden || gameOn || alertActive) return;
+  finder.apps().catch(() => {}); // lista programów gotowa, zanim ktoś skończy pisać
+  if (userHidden) { userHidden = false; applyVisibility(); }
+  rememberFg();
+  searching = true; pin = true; pinEntered = false; hold = true; open = true;
+  send('open', true); send('search', true);
+  island.focus();
+}
+function endSearch({ close, back } = {}) {
+  if (!searching) return;
+  searching = false; hold = false; pin = false;
+  if (back && fgBefore && island.isFocused()) { try { fg().set(fgBefore); } catch {} }
+  send('search', false);
+  if (close) { open = false; send('open', false); }
+}
+ipcMain.on('search-open', () => openSearch());
+ipcMain.on('search-end', (_, o) => endSearch(o || {}));
+ipcMain.handle('search-apps', () => finder.apps());
+ipcMain.handle('search-icon', async (_, id) => {
+  if (!finder.known(id)) return null;
+  try {
+    if (id.startsWith(finder.APPS_FOLDER)) { const f = await storeLogo(...id.slice(finder.APPS_FOLDER.length).split('!')); const i = f && nativeImage.createFromPath(f); return i && !i.isEmpty() ? i.resize({ width: 48, height: 48, quality: 'best' }).toDataURL() : null; }
+    const i = await launchIcon(id); return i.isEmpty() ? null : i.toDataURL();
+  } catch { return null; }
+});
+ipcMain.on('search-run', (_, id) => {
+  if (!finder.known(id)) return;
+  if (id.startsWith(finder.APPS_FOLDER)) execFile('explorer.exe', [id], () => {}); else shell.openPath(id);
+});
+
+// ---------- „Zgłoś problem”: jeden plik, który ktoś sam wysyła ----------
+ipcMain.handle('report-save', async () => {
+  const read = f => { try { return fs.readFileSync(path.join(app.getPath('userData'), f), 'utf8'); } catch { return ''; } };
+  app.getAppMetrics(); await new Promise(r => setTimeout(r, 1000)); // procent procesora liczony od poprzedniego odczytu
+  let gpu = ''; try { const g = await app.getGPUInfo('complete'); gpu = [g.auxAttributes && g.auxAttributes.glRenderer, ...(g.gpuDevice || []).filter(x => x.active).map(x => x.driverVersion)].filter(Boolean).join(' · '); } catch {}
+  const names = new Map(BrowserWindow.getAllWindows().map(w => [w.webContents.getOSProcessId(), { island: 'wyspa', dock: 'pasek zadań', settings: 'ustawienia', web: 'karta Web' }[(/([a-z]+)\/index\.html/.exec(w.webContents.getURL()) || [])[1]] || 'okno']));
+  const text = require('./lib/report').build({
+    version: app.getVersion(), os: `${process.platform} ${process.getSystemVersion()} ${process.arch}`, gpu, uptime: process.uptime(), kind: PORTABLE ? 'przenośna' : app.isPackaged ? 'z instalatora' : 'z kodu',
+    screens: screen.getAllDisplays().map(d => `${d.size.width}×${d.size.height} ${Math.round(d.scaleFactor * 100)}% ${d.displayFrequency} Hz`).join(', '), economy: S().economy + (eco.on ? ` (włączony: ${eco.why})` : ''),
+    procs: app.getAppMetrics().map(p => ({ name: names.get(p.pid) || ({ Browser: 'główny', GPU: 'grafika', Tab: 'okno' }[p.type] || p.name || p.type), cpu: p.cpu.percentCPUUsage, mb: Math.round((p.memory.privateBytes || p.memory.workingSetSize) / 1024) })),
+    settings: S(), errors: read('aura-bledy.log'), dock: read('pasek-dziennik.txt'),
+  });
+  const file = path.join(app.getPath('downloads'), `Aura-zgloszenie-${new Date().toLocaleString('sv-SE').slice(0, 16).replace(/[ :]/g, '-')}.txt`);
+  try { await fs.promises.writeFile(file, '\ufeff' + text); } catch (e) { return { error: e.message }; }
+  shell.showItemInFolder(file);
+  return { name: path.basename(file) };
+});
+ipcMain.on('report-issue', () => shell.openExternal('https://github.com/famefabricators-maker/aura/issues/new'));
+
 helper.on('clip', m => { clearTimeout(clipTimer); clipTimer = setTimeout(() => onClipboardChange(0, !!m.private), 120); });
 helper.on('vol', m => {
   const prev = sys.vol; sys.vol = m; send('vol', m);
@@ -1796,7 +1871,7 @@ ipcMain.handle('init', async () => {
   return {
   settings: S(), screen: screenInfo(), files: await filesOut(), clips: clipsOut(), notices: store.data.notices || [],
   reminders: remindersOut(), agents: agentsOut(), sys: { vol: sys.vol, mic: sys.mic, inuse: sys.inuse, media: sys.media, thumb: sys.thumb, bright: sys.bright, covered: !!sys.covered, capture: sys.capture || [], captureSince: sys.captureSince || {}, devbat: sys.devbat || [] },
-  hotkeyErrors, winAccent: winAccent(),
+  hotkeyErrors, winAccent: winAccent(), economy: eco.state,
   };
 });
 function winAccent() { try { const c = systemPreferences.getAccentColor(); return c ? '#' + c.slice(0, 6) : null; } catch { return null; } }
@@ -1866,7 +1941,7 @@ let taskbar = null;
 function configureDock() {
   if (IS_MAC) return;
   if (!taskbar) {
-    taskbar = new Taskbar({ S, set: p => applySettings(p), preload: path.join(__dirname, 'preload.js'), storeLogo,
+    taskbar = new Taskbar({ S, eco: () => eco.on, set: p => applySettings(p), preload: path.join(__dirname, 'preload.js'), storeLogo,
       // pierwotny stan paska Windows: zapisany raz (nie nadpisujemy go stanem, który ustawiła sama Aura)
       getOrig: () => store.data.taskbarOrig, saveOrig: v => { if (!Number.isFinite(store.data.taskbarOrig) && Number.isFinite(v)) { store.data.taskbarOrig = v; store.saveData(); } },
       clearOrig: () => { if ('taskbarOrig' in store.data) { delete store.data.taskbarOrig; store.saveData(); } },
@@ -1920,6 +1995,8 @@ app.whenReady().then(async () => {
   for (const ev of ['resume', 'unlock-screen']) powerMonitor.on(ev, () => setTimeout(() => { try { if (taskbar) taskbar.wake(ev); } catch (e) { logError('wake', e); } send('wake', ev); }, 2500)); // szkło: nowy obraz ekranu
   powerMonitor.on('on-ac', () => S().hudBattery && send('hud', { kind: 'battery', plugged: true }));
   powerMonitor.on('on-battery', () => S().hudBattery && send('hud', { kind: 'battery', plugged: false }));
+  for (const ev of ['on-ac', 'on-battery']) powerMonitor.on(ev, configureEconomy);
+  configureEconomy();
   configureDock();
   configureMacKeys();
   setTimeout(configureDevBattery, 2000); // pomocnik już działa

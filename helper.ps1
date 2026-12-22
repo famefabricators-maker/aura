@@ -175,6 +175,7 @@ function Handle($line) {
     'appvolset' { [void][WyspaAudio]::SetAppVolume([string]$m.proc, [float]$m.level) }
     'focusapp' { Out-Line @{ t = 'focusapp'; ok = [WyspaFocus]::FocusApp([string]$m.proc, [string]$m.hint); id = [string]$m.id } }
     'devbat' { if ([bool]$m.on) { [WyspaDevBattery]::Enabled = $true; [WyspaDevBattery]::Start(); [WyspaDevBattery]::Refresh() } else { [WyspaDevBattery]::Enabled = $false; $script:devBatVer = -1; Out-Line @{ t = 'devbat'; list = @() } } }
+    'load' { $script:load = [bool]$m.on; if (-not $script:load) { [WyspaLoad]::Close() } }  # tryb oszczedny: obciazenie karty i gry
     'edge' { $script:edgeBottom = [bool]$m.bottom; $script:lastCov = -1 }
     'toasts' { $on = [bool]$m.on; if ($on -ne $script:toasts) { $script:toasts = $on; $script:toastInit = $false; $script:toastSeen = @{} } }
     'power' { if ($m.g) { [void][WyspaWin]::SetPowerMode([string]$m.g) }; Out-Line @{ t = 'power'; g = [WyspaWin]::PowerMode() } }
@@ -214,7 +215,7 @@ $readTask = $stdin.ReadLineAsync()
 $lastMedia = ''; $lastKey = ''; $thumbTries = 0
 $lastFs = $null; $lastSeq = [WyspaWin]::GetClipboardSequenceNumber()
 $lastVol = ''; $lastMic = ''; $lastKeys = -1; $lastUse = ''; $lastBright = $null
-$script:devBatVer = -1; $tick = 0; $script:force = $true; $script:ownPid = 0; $script:edgeBottom = $false; $script:lastCov = -1; $lastCap = $null
+$script:devBatVer = -1; $tick = 0; $script:force = $true; $script:ownPid = 0; $script:edgeBottom = $false; $script:lastCov = -1; $lastCap = $null; $script:load = $false
 
 while ($true) {
   while ($readTask.IsCompleted) {
@@ -318,6 +319,8 @@ while ($true) {
     $list = @(foreach ($ln in ([WyspaDevBattery]::Result -split "`n")) { if ($ln) { $f = $ln.Split("`t"); @{ name = $f[0]; kind = $f[1]; level = [int]$f[2]; charging = ($f[3] -eq '1') } } })
     Out-Line @{ t = 'devbat'; list = $list }
   }
+  # tryb oszczedny szkla: co ok. 5 s
+  if ($script:load -and $tick % 25 -eq 7) { try { Out-Line @{ t = 'load'; gpu = [WyspaLoad]::Gpu(); game = [WyspaLoad]::Game() } } catch {} }
   if ($tick % 300 -eq 150) { [WyspaWin]::Trim() }  # ok. co minutę: pomocnik oddaje systemowi nieużywaną pamięć
   # (procesu głównego Aury nie opróżniamy: przy pełnym RAM-ie Windows wczytywał go potem z dysku i wyspa przycinała)
   $tick++

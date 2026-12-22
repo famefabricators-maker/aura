@@ -187,6 +187,24 @@ jobs:
           kill $PID 2>/dev/null || true
           cat "$OUT/9-mac/klawisze.txt" || true; grep -E "wyspa: (zachowanie|klawisze)" "$OUT/9-mac/wyjscie-klawisze.txt" || true
 
+      - name: 10) Świeży profil — 5 kart, szukanie, tryb oszczędny, zgłoszenie
+        if: ${{ !inputs.tylko_dmg }}
+        run: |
+          pkill -f "Electron.app" || true; pkill -f "Aura.app" || true; sleep 2
+          mkdir -p "$OUT/10-nowosci"
+          node --test test/economy.test.js test/store.test.js | tee "$OUT/10-nowosci/testy.txt"
+          D="$HOME/Library/Application Support/Aura"; cp "$D/aura-bledy.log" "$OUT/aura-bledy-kroki-1-9.log" 2>/dev/null || true
+          rm -rf "$D"
+          APP="$(ls -d dist/mac*/Aura.app | head -1)"
+          "$APP/Contents/MacOS/Aura" --remote-debugging-port=9335 > "$OUT/10-nowosci/wyjscie.txt" 2>&1 &
+          PID=$!; sleep 9; screencapture -x "$OUT/10-nowosci/powitanie.png" || true
+          node .github/mac-cdp.js 9335 island/index.html "$(cat .github/mac-nowosci.js)" | perl -pe 's/\\n/\n/g' | tee "$OUT/10-nowosci/wynik.txt"
+          screencapture -x "$OUT/10-nowosci/szukanie.png" || true
+          node .github/mac-cdp.js 9335 settings/index.html "({ dodatki: !!document.querySelector('.nav-h'), err: window.__err || null })" | tee "$OUT/10-nowosci/ustawienia.txt" || true
+          cp "$HOME/Downloads/"Aura-zgloszenie-*.txt "$OUT/10-nowosci/" || true
+          kill $PID 2>/dev/null || true; sleep 1
+          grep -q "WSZYSTKO OK" "$OUT/10-nowosci/wynik.txt"
+
       - name: 4) Pobrany .dmg z wydania — jak u użytkownika
         if: ${{ inputs.tag != '' }}
         env:

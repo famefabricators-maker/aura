@@ -41,6 +41,22 @@ window.Welcome = (() => {
       })(),
     },
     {
+      icon: 'widgets', t: L('Które karty chcesz mieć?', 'Which cards do you want?'),
+      d: L('Zacznij od kilku, resztę włączysz w Ustawieniach → Karty, kiedy będzie potrzebna.', 'Start with a few and turn on the rest in Settings → Cards when you need them.'),
+      x: '<div class="wl-cards"></div>',
+      after: box => {
+        const g = box.querySelector('.wl-cards');
+        for (const [k, icon, name] of [['tabNotices', 'bell', L('Powiadomienia', 'Notifications')], ['tabShelf', 'shelf', L('Półka', 'Shelf')], ['tabClips', 'clip', L('Schowek', 'Clipboard')], ['tabWidgets', 'widgets', L('Widżety', 'Widgets')],
+          ['tabControls', 'controls', L('Sterowanie', 'Controls')], ['tabLauncher', 'launcher', 'Launcher'], ['tabCall', 'call', L('Rozmowa', 'Call')], ['tabWeb', 'globe', 'Web'], ['tabDeck', 'phone', L('Telefon', 'Phone')], ['tabAgents', 'agent', L('Agenci AI', 'AI agents')],
+          ...(mac ? [['tabAirdrop', 'airdrop', 'AirDrop']] : [])]) {
+          const b = document.createElement('button'); b.innerHTML = I.svg(icon); b.append(name);
+          const mark = () => { b.classList.toggle('on', S[k] !== false); b.setAttribute('aria-pressed', S[k] !== false); };
+          b.onclick = async () => { await set({ [k]: S[k] === false }); mark(); };
+          mark(); g.append(b);
+        }
+      },
+    },
+    {
       icon: 'gear', t: L('Gdzie ma być wyspa?', 'Where should the island be?'),
       d: L(`Wybierz krawędź — zmienisz to w każdej chwili. Ustawienia otworzysz zawsze z ikony Aury ${mac ? 'na pasku menu' : 'przy zegarze (strzałka ^ w zasobniku)'}.`, `Choose an edge — you can change it any time. Settings are always one click away on the Aura icon ${mac ? 'in the menu bar' : 'next to the clock (the ^ arrow in the tray)'}.`),
       x: L(`<div class="wl-edge"><button data-edge="top"><i class="e top"></i>Na górze</button><button data-edge="bottom"><i class="e bottom"></i>Na dole</button></div>`, `<div class="wl-edge"><button data-edge="top"><i class="e top"></i>At the top</button><button data-edge="bottom"><i class="e bottom"></i>At the bottom</button></div>`),

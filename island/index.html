@@ -37,7 +37,7 @@
     <div class="layer card" id="card">
       <header>
         <nav id="tabs"></nav>
-        <button class="gear" id="gear" title="Ustawienia"></button>
+        <button class="gear find" id="find" title="Szukaj"></button><button class="gear" id="gear" title="Ustawienia"></button>
       </header>
       <div class="panels">
         <section data-tab="music" id="music">
@@ -114,6 +114,11 @@
           </div>
         </section>
 
+        <section data-tab="search" id="search">
+          <label class="s-box"><span class="ico" id="sIco"></span><input id="sText" placeholder="Program, plik z półki, schowek, ustawienie…" spellcheck="false" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="sList"></label>
+          <div class="list" id="sList" role="listbox"></div>
+        </section>
+
         <section data-tab="reminders" id="reminders">
           <div class="r-head"><b>Przypomnienia</b><button class="link" id="rClose">Zamknij</button></div>
           <div class="list" id="rList"></div>
@@ -173,5 +178,6 @@
   <script src="island.js"></script>
   <script src="panels.js"></script>
   <script src="widgets.js"></script>
+  <script src="search.js"></script>
 </body>
 </html>

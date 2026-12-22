@@ -10,7 +10,7 @@
   if (lang !== 'en') return;
   const EN = {
     // wyspa
-    'Ustawienia': 'Settings', 'Tło: kolory albumu / jednolite': 'Background: album colours / solid',
+    'Ustawienia': 'Settings', 'Szukaj': 'Search', 'Program, plik z półki, schowek, ustawienie…': 'App, shelf file, clipboard, setting…', 'Tło: kolory albumu / jednolite': 'Background: album colours / solid',
     'Tekst piosenki: włącz / wyłącz (pobierany z LRCLIB)': 'Song lyrics: on / off (from LRCLIB)', 'Nazwa': 'Name',
     'Upuść tu plik albo kliknij, żeby wysłać pliki z półki przez AirDrop': 'Drop a file here or click to send the shelf files with AirDrop',
     'Wyczyść półkę': 'Clear the shelf', 'Kod QR': 'QR code', 'Karty / lista': 'Cards / list', 'Wróć': 'Back',

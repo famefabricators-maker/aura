@@ -9,7 +9,7 @@ if (PREVIEW) document.documentElement.classList.add('preview');
 const $ = s => document.querySelector(s), $$ = s => Array.from(document.querySelectorAll(s));
 const isl = $('#isl');
 
-const TAB_H = { music: 162, web: 214, deck: 206, notices: 238, agents: 268, shelf: 178, clips: 210, widgets: 262, reminders: 268, controls: 244, launcher: 168, call: 176, airdrop: 176 };
+const TAB_H = { music: 162, web: 214, deck: 206, notices: 238, agents: 268, shelf: 178, clips: 210, widgets: 262, reminders: 268, search: 268, controls: 244, launcher: 168, call: 176, airdrop: 176 };
 // widżety: własny układ (Ustawienia albo prawy przycisk na widżecie); karta rośnie o kolejne rzędy
 const WIDGETS_DEFAULT = ['today', 'focus', 'weather', 'stats'];
 const WIDE_W = new Set(['brief', 'agenda']); // widżety na całą szerokość karty
@@ -442,6 +442,8 @@ W.on('asleep', on => {
   if (on) capSleepT = setTimeout(() => { capAsleep = true; restartCapture(); }, 10000);
   else if (capAsleep) { capAsleep = false; capRetry = 0; restartCapture(); }
 });
+// tryb oszczędny (gra w oknie albo w tle, bateria, zajęta karta): szkło przydymione, bez obrazu ekranu
+W.on('economy', e => { const on = !!(e && e.on); if (PREVIEW || on === !!st.eco) return; st.eco = on; capRetry = 0; if (on) ensureCapture(); else restartCapture(); kick(); });
 // szerokość obrazu ekranu: 1280 px wystarcza do rozmycia; przy prawie przezroczystym szkle 1920 (bez mydła)
 // mocne rozmycie nie potrzebuje ostrego obrazu: mniejszy obraz = mniej pamięci i pracy (domyślne 50% → 960 px)
 const capWidth = () => { const b = st.S.glassBlur ?? 50; return Math.min((st.screen && st.screen.w) || 1920, b < 12 ? 1920 : b < 35 ? 1280 : 960); };
@@ -481,7 +483,7 @@ async function ensureCapture() {
   if (PREVIEW) return; // podgląd nie pobiera obrazu ekranu (szkło przydymione)
   // „Widać wyspę na zrzutach”: szkło bez obrazu pulpitu (przydymione) — wyspa nie jest ukryta przed przechwytywaniem,
   // więc obraz na żywo pokazywałby samą wyspę (odbicie w odbiciu)
-  const glass = !!T.surface(st.S.surface).glass && !st.S.glassInShots;
+  const glass = !!T.surface(st.S.surface).glass && !st.S.glassInShots && !st.eco;
   // macOS: bez przechwytywania ekranu w ogóle — nagrywanie ekranu na Macu zapala wskaźnik nagrywania, pyta o zgodę
   // i mocno obciąża procesor; szkło rysujemy tam bez obrazu pulpitu (przydymiona tafla), a dźwięku systemu Electron i tak nie daje
   // Wyjątek: opcja „Prawdziwe szkło na Macu” — świadomie włączona, z lekkim przechwytywaniem (niżej)
@@ -549,7 +551,7 @@ async function ensureCapture() {
   kick();
 }
 // po wyłączeniu szkła i ponownym włączeniu potrzebny jest nowy strumień wideo
-function resetCaptureIfNeeded() { const vt = capStream && capStream.getVideoTracks()[0]; if (T.surface(st.S.surface).glass && !st.S.glassInShots && !vt) { capStream.getTracks().forEach(t => t.stop()); capStream = null; capVideo = null; capWanted = ''; } }
+function resetCaptureIfNeeded() { const vt = capStream && capStream.getVideoTracks()[0]; if (T.surface(st.S.surface).glass && !st.S.glassInShots && !st.eco && !vt) { capStream.getTracks().forEach(t => t.stop()); capStream = null; capVideo = null; capWanted = ''; } }
 
 // ---------- bateria urządzeń: kapsułka obok wyspy ----------
 // Kapsułkę rysuje ten sam shader co wyspę (szkło, kolory motywu, cień), a na niej leżą pierścienie jak w widżecie
@@ -726,6 +728,7 @@ function buildTabs() {
     b.onclick = () => setTab(t.id);
     nav.append(b);
   }
+  $('#find').style.display = nav.childElementCount > 11 ? 'none' : ''; // 420 px mieści 11 kart, lupę i ustawienia; dalej zostaje skrót
 }
 let saveTab = null;
 function setTab(id) {
@@ -735,7 +738,7 @@ function setTab(id) {
   $$('section').forEach(s => s.classList.toggle('on', s.dataset.tab === id));
   buildTabs();
   document.dispatchEvent(new CustomEvent('tab', { detail: id }));
-  if (id !== 'reminders') { clearTimeout(saveTab); saveTab = setTimeout(() => W.invoke('settings-set', { lastPanel: id }), 800); }
+  if (id !== 'reminders' && id !== 'search') { clearTimeout(saveTab); saveTab = setTimeout(() => W.invoke('settings-set', { lastPanel: id }), 800); }
   update();
 }
 window.setTab = setTab;
@@ -809,7 +812,7 @@ W.on('game', on => { st.game = !!on; $('#gIco').innerHTML = I.svg('game'); updat
   const d = await W.invoke('init');
   st.S = d.settings; st.screen = PREVIEW ? previewScreen(d.screen) : d.screen; st.winAccent = d.winAccent || null;
   st.media = d.sys.media; st.thumb = d.sys.thumb; st.vol = d.sys.vol; st.mic = d.sys.mic; st.inuse = d.sys.inuse || st.inuse; st.capture = d.sys.capture || []; st.captureSince = d.sys.captureSince || {};
-  st.agents = d.agents || []; st.notices = d.notices || []; st.covered = !!d.sys.covered;
+  st.agents = d.agents || []; st.notices = d.notices || []; st.covered = !!d.sys.covered; st.eco = !!(d.economy && d.economy.on);
   if (d.sys.devbat && d.sys.devbat.length) setTimeout(() => renderDevDots(d.sys.devbat), 0);
   if (callActive()) st.callStart = Date.now();
   st.tab = d.settings.lastPanel || 'music';

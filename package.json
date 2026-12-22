@@ -40,6 +40,7 @@
       "!.impeccable/**",
       "!make-icon.js",
       "!brand/**",
+      "!test/**",
       "!**/*.md",
       "!build/**",
       "!.github/**",
