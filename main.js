@@ -1669,50 +1669,31 @@ ipcMain.on('weather-refresh', () => refreshWeather(false));
 ipcMain.handle('weather-city', async (_, city) => { store.set({ weatherCity: city, weatherLat: null, weatherLon: null, weatherName: '' }); await refreshWeather(true); both('settings', S()); return weather; });
 
 // ---------- teksty piosenek (LRCLIB, tylko po włączeniu) ----------
-let lyricsKey = '';
-async function onTrack(m) {
+const songs = require('./lib/lyrics');
+let lyricsKey = '', lyricsFound = null; // co baza zwróciła dla bieżącego utworu (bez tekstu z czasami) i przy jakiej długości wybierano
+const lyricsGet = async p => {
+  const r = await net.fetch(`https://lrclib.net/api/${p}`, { headers: { 'User-Agent': 'Aura/2.1 (https://github.com/famefabricators-maker/aura)' }, signal: AbortSignal.timeout(10000) });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(`LRCLIB ${r.status}`);
+  return r.json();
+};
+async function onTrack(m, retry = 0) {
   if (!S().lyrics || !m || !m.has || !m.title) return;
   const key = `${m.artist}|${m.title}`;
-  if (key === lyricsKey) return;
-  lyricsKey = key;
+  if (key === lyricsKey && !retry) {
+    // zaraz po zmianie utworu odtwarzacz podaje jeszcze długość poprzedniego — gdy przyjdzie właściwa, wybieramy jeszcze raz
+    if (lyricsFound && Math.abs((m.end || 0) - lyricsFound.end) > 3) { lyricsFound.end = m.end || 0; const p = songs.pick(lyricsFound.list, m); if (p.synced) { lyricsFound = null; send('lyrics', songs.lines(p)); } }
+    return;
+  }
+  lyricsKey = key; lyricsFound = null;
   if (!m.artist) { send('lyrics', null); return; }
-  send('lyrics', 'loading'); // karta zostaje szeroka, dopóki szukamy tekstu (wcześniej zwężała się i rozszerzała przy każdej zmianie utworu)
-  const H = { headers: { 'User-Agent': 'Aura/2.1 (https://github.com/famefabricators-maker/aura)' } };
-  // „Recap (feat. X)”, „Song - Remastered 2011”, „A, B” -> czysty tytuł i pierwszy wykonawca do wyszukiwania
-  const clean = s => String(s || '').replace(/\s*[([](feat\.?|ft\.?|with|prod\.?)[^)\]]*[)\]]/ig, '').replace(/\s+-\s+(.*remaster.*|radio edit|live.*|.*version)$/i, '').trim();
-  const artist1 = String(m.artist).split(/,|&| x | feat\.? /i)[0].trim();
-  let synced = null;
-  try {
-    // 1) dokładne dopasowanie (tytuł, wykonawca, album, długość)
-    if (m.end > 30) {
-      const q = `track_name=${encodeURIComponent(m.title)}&artist_name=${encodeURIComponent(m.artist)}&album_name=${encodeURIComponent(m.album || '')}&duration=${Math.round(m.end)}`;
-      const r = await net.fetch(`https://lrclib.net/api/get?${q}`, H);
-      if (r.ok) synced = (await r.json()).syncedLyrics || null;
-    }
-    // 2) wyszukiwanie: oczyszczony tytuł + pierwszy wykonawca, najbliższa długość utworu
-    if (!synced) {
-      const r = await net.fetch(`https://lrclib.net/api/search?track_name=${encodeURIComponent(clean(m.title))}&artist_name=${encodeURIComponent(artist1)}`, H);
-      if (r.ok) {
-        const list = (await r.json()).filter(x => x && x.syncedLyrics);
-        if (m.end > 30) list.sort((a, b) => Math.abs((a.duration || 0) - m.end) - Math.abs((b.duration || 0) - m.end));
-        const best = list[0];
-        if (best && (!(m.end > 30) || Math.abs((best.duration || m.end) - m.end) <= 8)) synced = best.syncedLyrics;
-        // Spotify (SMTC w Windowsie) podaje za krótką długość — „23” 4:11 jako 4:04, inny utwór 3:35 jako 3:17 — a LRCLIB
-        // bywa ze złą długością przy dobrym tekście. Wtedy liczy się ten sam tytuł (’ = ') i to, że ostatnia linijka
-        // wypada w okolicy końca utworu (do 25 s po końcu podanym przez Spotify, do 40 s przed nim)
-        if (!synced && m.end > 30) {
-          const norm = s => clean(s).toLowerCase().replace(/[’‘`´]/g, "'").replace(/[^\p{L}\p{N}']+/gu, ' ').trim();
-          const lastT = x => { const all = [...x.syncedLyrics.matchAll(/^\[(\d+):(\d+(?:\.\d+)?)\]/gm)]; return all.length ? +all[all.length - 1][1] * 60 + +all[all.length - 1][2] : 0; };
-          const fit = list.filter(x => norm(x.trackName) === norm(m.title)).map(x => ({ x, d: m.end - lastT(x) })).filter(o => o.d >= -25 && o.d <= 40).sort((a, b) => Math.abs(a.d) - Math.abs(b.d))[0];
-          if (fit) synced = fit.x.syncedLyrics;
-        }
-      }
-    }
-  } catch {}
+  if (!retry) send('lyrics', 'loading'); // karta zostaje szeroka, dopóki szukamy tekstu (wcześniej zwężała się i rozszerzała przy każdej zmianie utworu)
+  const { list, failed } = await songs.find(m, lyricsGet);
   if (lyricsKey !== key) return;
-  if (!synced) { send('lyrics', null); return; }
-  const lines = synced.split('\n').map(l => { const mm = l.match(/^\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)$/); return mm ? { t: +mm[1] * 60 + +mm[2], text: mm[3] } : null; }).filter(Boolean);
-  send('lyrics', lines);
+  const now = sys.media && `${sys.media.artist}|${sys.media.title}` === key ? sys.media : m, p = songs.pick(list, now);
+  if (!p.synced) lyricsFound = { list, end: now.end || 0 };
+  send('lyrics', songs.lines(p));
+  if (failed && !p.synced && retry < 2) setTimeout(() => { if (lyricsKey === key) onTrack(sys.media, retry + 1); }, retry ? 30000 : 6000); // chwilowy brak sieci
 }
 
 // ---------- kalendarz (.ics) ----------

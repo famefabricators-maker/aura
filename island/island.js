@@ -180,7 +180,7 @@ function stepSpring(dt) {
   for (const k of ['w', 'h', 'r', 'ear']) {
     const s = spring[k], t = target[k];
     const shrinking = t < s.x;
-    let zeta = k === 'w' ? (shrinking ? 0.56 : 0.8) : k === 'h' ? (shrinking ? 0.86 : 0.76) : 0.9;
+    let zeta = lyrLive ? 1 : k === 'w' ? (shrinking ? 0.56 : 0.8) : k === 'h' ? (shrinking ? 0.86 : 0.76) : 0.9;
     if (st.reduce) zeta = 1.05;
     const C = 2 * zeta * Math.sqrt(K);
     const a = -K * (s.x - t) - C * s.v;
@@ -192,7 +192,7 @@ function stepSpring(dt) {
 
 // ---------- pętla rysowania ----------
 let raf = 0, lastT = 0, animating = false, t0 = performance.now();
-let lyrHold = false; // zwężanie karty po wyłączeniu tekstu utworu (patrz update)
+let lyrLive = false, wasMusic = false, wasLp = false, albMoving = false; // lyrLive: karta muzyki zmienia szerokość (kolumna tekstu), patrz update
 function kick() { if (!raf) { lastT = performance.now(); raf = requestAnimationFrame(frame); } }
 function frame(now) {
   raf = 0;
@@ -202,15 +202,22 @@ function frame(now) {
   const lt = liftTarget();
   if (Math.abs(lt - liftX) > 0.4) { liftX += (lt - liftX) * Math.min(1, dt * 13); moving = true; } else if (liftX !== lt) { liftX = lt; sendRects(); }
   if (animating !== moving) { animating = moving; tuneCapture(); } // koniec animacji: mniej klatek szkła
-  if (lyrHold && Math.abs(spring.w.x - target.w) < 1.5) { lyrHold = false; update(); } // zwężanie skończone: zwykły układ
-  layoutBox();
+  if (lyrLive && Math.abs(spring.w.x - target.w) < 0.5 && Math.abs(spring.h.x - target.h) < 0.5) { lyrLive = false; update(); } // koniec zmiany szerokości: zwykły układ
+  layoutBox(); liveCard();
   if (placeDevDots(anchorX(spring.w.x), boxY(Math.max(0, spring.h.x)), spring.w.x, Math.max(0, spring.h.x), dt)) moving = true;
   drawGL(now);
   const surf = T.surface(st.S.surface);
   const fx = surf.fx && st.mode === 'card';
   // szkło na żywo: rysujemy, gdy przyjdzie nowa klatka ekranu (uploadFrame woła kick) albo wyspa się rusza —
   // a nie przy każdym odświeżeniu monitora (144 razy na sekundę przy obrazie zmieniającym się 2–30 razy)
-  if (moving || fx) kick();
+  if (moving || fx || albMoving) kick();
+}
+// karta muzyki zmienia szerokość: układ (ikony kart, sterowanie, tło okładki) idzie za kształtem w każdej klatce
+function liveCard() {
+  if (!lyrLive) return;
+  const card = $('#card'), oz = st.S.openSize / 100;
+  card.style.setProperty('--card-w', Math.max(420, spring.w.x / oz).toFixed(1) + 'px');
+  card.style.height = (spring.h.x / oz).toFixed(1) + 'px';
 }
 function layoutBox() {
   const w = spring.w.x, h = Math.max(0, spring.h.x), r = spring.r.x;
@@ -223,10 +230,16 @@ function layoutBox() {
 // tło karty) przybiera przyciemniony kolor albumu — bez tego wystawały w kolorze motywu
 function albumBase(base, openness) {
   const m = typeof albumColor === 'string' && /rgb\((\d+),\s*(\d+),\s*(\d+)\)/.exec(albumColor);
-  if (!m || openness <= 0 || !$('#card').classList.contains('album')) return base;
-  const k = Math.min(1, openness * 1.4), a = [m[1], m[2], m[3]].map(v => (v / 255) * 0.42);
-  return base.map((v, i) => v + (a[i] - v) * k);
+  albMoving = false;
+  if (openness <= 0 || !$('#card').classList.contains('album')) { albNow = null; return base; }
+  // kolor następnej okładki wchodzi płynnie (ok. 0,5 s), razem z tłem karty
+  const to = m ? [m[1], m[2], m[3]].map(v => (v / 255) * 0.42) : base, t = performance.now();
+  if (!albNow) albNow = to; else { const s = 1 - Math.exp(-Math.min(50, t - albAt) / 140); albNow = albNow.map((v, i) => v + (to[i] - v) * s); albMoving = albNow.some((v, i) => Math.abs(v - to[i]) > 0.003); }
+  albAt = t;
+  const k = Math.min(1, openness * 1.4);
+  return base.map((v, i) => v + (albNow[i] - v) * k);
 }
+let albNow = null, albAt = 0;
 function drawGL(now) {
   if (!WyspaGL.ok) return;
   const surf = T.surface(st.S.surface);
@@ -274,16 +287,15 @@ function update() {
   const z = target.z;
   for (const id of ['#pill', '#hud', '#banner', '#strip']) { const el = $(id); el.style.zoom = z; el.style.width = (target.w / z) + 'px'; el.style.height = (target.h / z) + 'px'; }
   const card = $('#card'); const oz = st.S.openSize / 100; card.style.zoom = oz;
-  // wyłączony tekst utworu: kształt wyspy zwęża się płynnie, a zawartość przeskakiwała od razu do wąskiego układu
-  // (po bokach prześwitywało tło kształtu). Teraz szeroki układ zostaje do końca zwężania, tekst znika, a karta
-  // przyklejona do lewej — przycina się tylko prawa strona z tekstem.
+  // tekst utworu znika albo się pojawia przy otwartej karcie: szerokość karty idzie za kształtem wyspy klatka po klatce
+  // (liveCard), więc ikony i kolory okładki przesuwają się płynnie, zamiast przeskakiwać na końcu do nowego układu
   const lp = lyricsPanel(), musicCard = mode === 'card' && st.tab === 'music';
-  if (lp || !musicCard) lyrHold = false;
-  else if ($('#music').classList.contains('with-lyrics') && !$('#music').classList.contains('lyr-out')) lyrHold = true;
-  card.style.setProperty('--card-w', (lyrHold ? 722 : cardW()) + 'px');
-  $('#music').classList.toggle('with-lyrics', lp || lyrHold); $('#music').classList.toggle('lyr-out', lyrHold); card.classList.toggle('lyr-hold', lyrHold);
+  if (!musicCard) lyrLive = false; else if (wasMusic && lp !== wasLp) lyrLive = true;
+  wasMusic = musicCard; wasLp = lp;
+  if (!lyrLive) card.style.setProperty('--card-w', cardW() + 'px');
+  $('#music').classList.toggle('with-lyrics', lp || lyrLive); $('#music').classList.toggle('lyr-out', lyrLive && !lp);
   const nh = hasNotch() ? st.screen.notch.h : 0;
-  card.style.height = (tabH(st.tab) + nh / oz) + 'px';
+  if (lyrLive) liveCard(); else card.style.height = (tabH(st.tab) + nh / oz) + 'px';
   // notch: przerwa na wycięcie w pigułce/HUD i miejsce pod nim w karcie i banerze
   document.body.classList.toggle('notch', hasNotch());
   if (hasNotch()) {
@@ -558,7 +570,8 @@ function resetCaptureIfNeeded() { const vt = capStream && capStream.getVideoTrac
 // baterii iPhone'a: pełny okrąg od góry zgodnie z ruchem wskazówek, ikona w środku, procent obok.
 // Biały; 20% i mniej — czerwony; ładowanie — zielony z błyskawicą.
 let devList = [], ddW = 0;
-const dd = { a: 0, w: 0, h: 36, c: 0, x: 0, y: 0, place: 'side' };                     // obecność, szerokość, wysokość kapsułki, widoczność treści
+// kapsułka jak kropla: o = 0 schowana w wyspie, 1 = oderwana (v — prędkość), m = siła zlewania z wyspą, t — miejsce i rozmiar docelowy
+const dd = { o: 0, v: 0, m: 0, place: 'side', t: null };
 const DD_GAP = 8, DD_H = 36;
 const DD_ICON = { mouse: 'mouse', headset: 'headphones', keyboard: 'keyboard', bt: 'bt' };
 const DD_R = 10.5, DD_C = 2 * Math.PI * DD_R;
@@ -579,42 +592,52 @@ W.on('devbat', renderDevDots);
 // Gdzie i jak: 'side' — obok wyspy (zamkniętej i otwartej: najechanie na zwiniętą wyspę pokazuje pełną kapsułkę),
 // 'below' — szeroka karta (np. z tekstem utworu) nie zostawia miejsca z boku: kapsułka pod kartą (od strony ekranu),
 // slim — wyspa zwinięta w kreskę (okno zasłania krawędź): kapsułka też jako kreska.
-// Pozycję i rozmiar liczymy w układzie kształtu (odległość od krawędzi ekranu), a potem płynnie do nich dochodzimy.
-function devDotsTarget(x, w, h) {
-  if (!devList.length || st.S.devBattery === false || st.mode === 'hidden') return null;
-  const slim = st.mode === 'slim' || h <= 20;
-  if (slim && h <= 1) return null;
-  const fy = atBottom() ? innerHeight - (boxY(h) + h) : boxY(h);        // górna krawędź wyspy liczona od krawędzi ekranu
-  const fw = slim ? Math.max(24, devList.length * 24) : (ddW || 140), fh = slim ? Math.max(2, Math.min(h, 6)) : DD_H;
-  if (x + w + DD_GAP + fw <= innerWidth - 4) return { slim, place: 'side', x: x + w + DD_GAP, y: fy + (Math.min(h, 40) - fh) / 2, w: fw, h: fh };
-  if (!slim && fy + h + DD_GAP + fh < innerHeight - 4) return { slim, place: 'below', x: x + w / 2 - fw / 2, y: fy + h + DD_GAP, w: fw, h: fh };
-  return null;
+// Wszystko w układzie kształtu (odległość od krawędzi ekranu).
+const ddSlim = h => st.mode === 'slim' || h <= 20;
+function devDotsPlace(w, h) { // miejsce dla wyspy o tym rozmiarze
+  if (!devList.length || st.S.devBattery === false || st.mode === 'hidden' || (ddSlim(h) && h <= 1)) return null;
+  const x = anchorX(w), fw = ddSlim(h) ? Math.max(24, devList.length * 24) : (ddW || 140);
+  if (x + w + DD_GAP + fw <= innerWidth - 4) return 'side';
+  const fy = atBottom() ? innerHeight - (boxY(h) + h) : boxY(h);
+  return !ddSlim(h) && fy + h + DD_GAP + DD_H < innerHeight - 4 ? 'below' : null;
 }
-// wywoływane co klatkę: krok animacji i pozycja treści (zwraca true, dopóki się rusza)
+// Wywoływane co klatkę (true, dopóki się rusza). Gdy wyspa zmienia rozmiar albo kapsułka ma się przenieść, wyspa ją wciąga,
+// a gdy kształt prawie stoi — wypuszcza jak kroplę: szyjka się wyciąga, zwęża i pęka, kropla rozlewa się w kapsułkę.
 function placeDevDots(x, y, w, h, dt) {
-  const box = $('#devDots'), t = devDotsTarget(x, w, h);
-  if (t && !ddW) ddW = box.offsetWidth;
-  if (t && dd.a < 0.02) { dd.x = t.x; dd.y = t.y; dd.place = t.place; }   // pojawia się: od razu na miejscu, bez przelotu
-  if (t) dd.place = t.place;
-  const k = Math.min(1, (dt || 0.016) * 11);
+  const box = $('#devDots');
+  if (devList.length && !ddW) ddW = box.offsetWidth;
+  const want = devDotsPlace(target.w, target.h), slim = ddSlim(h);
+  const resizing = Math.abs(target.w - w) > 22 || (dd.place === 'below' && Math.abs(target.h - h) > 22) || slim !== ddSlim(target.h);
+  if (dd.o <= 0.02 && want) dd.place = want;
+  const goal = want && !resizing && want === dd.place ? 1 : 0;
+  // wciąganie szybkie i bez odbicia; wypuszczanie sprężyste (przy ograniczonym ruchu bez odbicia)
+  dt = Math.min(0.034, dt || 0.016);
+  const K = goal ? 190 : 620, C = 2 * (goal && !st.reduce ? 0.68 : 1) * Math.sqrt(K);
   let moving = false;
-  const go = (key, v, eps) => { if (Math.abs(v - dd[key]) > eps) { dd[key] += (v - dd[key]) * k; moving = true; } else dd[key] = v; };
-  go('a', t ? 1 : 0, 0.002); go('c', t && !t.slim ? 1 : 0, 0.01);
-  if (t) { go('x', t.x, 0.3); go('y', t.y, 0.3); go('w', t.w, 0.3); go('h', t.h, 0.2); }
-  const vis = dd.a > 0.01 && dd.c > 0.01;
-  box.style.visibility = vis ? 'visible' : 'hidden';
-  box.style.left = (dd.x + (dd.w - ddW) / 2 * (dd.place === 'below' ? 1 : 0)) + 'px';
-  box.style.top = (atBottom() ? innerHeight - dd.y - DD_H : dd.y) + 'px';
-  box.style.opacity = (Math.max(0, (dd.a - 0.45) / 0.55) * Math.max(0, (dd.c - 0.4) / 0.6)).toFixed(3);
+  if (Math.abs(goal - dd.o) > 0.002 || Math.abs(dd.v) > 0.02) {
+    for (let i = 0; i < 2; i++) { dd.v += (-K * (dd.o - goal) - C * dd.v) * dt / 2; dd.o += dd.v * dt / 2; }
+    if (!goal && dd.o <= 0) { dd.o = 0; dd.v = 0; }
+    moving = true;
+  } else { dd.o = goal; dd.v = 0; }
+  // szyjka: trzyma, dopóki kropla nie odejdzie od krawędzi, a potem wygasa i pęka
+  const m = goal && dd.o > 0.86 ? 0 : 1;
+  if (m || dd.m > 0.004) { dd.m = m || dd.m * Math.exp(-dt / 0.28); if (!m) moving = true; } else dd.m = 0;
+  const fy = atBottom() ? innerHeight - (boxY(h) + h) : boxY(h);        // górna krawędź wyspy liczona od krawędzi ekranu
+  const W1 = slim ? Math.max(24, devList.length * 24) : (ddW || 140), H1 = slim ? Math.max(2, Math.min(h, 6)) : DD_H;
+  dd.t = { x, w, h, fy, W1, H1, slim };
+  const r = devCapsule(), a = slim || !r ? 0 : Math.max(0, Math.min(1, (dd.o - 0.8) / 0.18));
+  box.style.visibility = a > 0.01 ? 'visible' : 'hidden';
+  if (r) { box.style.left = (r[0] + (r[2] - ddW) / 2) + 'px'; box.style.top = (atBottom() ? innerHeight - (r[1] + r[3] / 2) - DD_H / 2 : r[1] + r[3] / 2 - DD_H / 2) + 'px'; }
+  box.style.opacity = a.toFixed(3);
   return moving;
 }
-// kształt kapsułki dla shadera (układ kształtu: krawędź ekranu zawsze „u góry”); rośnie od strony wyspy
+// kształt kropli dla shadera (układ kształtu: krawędź ekranu zawsze „u góry”): [x, y, szer., wys., zlewanie]
 function devCapsule() {
-  if (dd.a <= 0.01 || dd.w < 1) return null;
-  const e = 1 - Math.pow(1 - dd.a, 3);
-  const ch = dd.h * (0.55 + 0.45 * e), cw = Math.max(ch, dd.w * e);
-  const cx = dd.place === 'below' ? dd.x + (dd.w - cw) / 2 : dd.x - DD_GAP * (1 - e);
-  return [cx, dd.y + (dd.h - ch) / 2, cw, ch];
+  const t = dd.t, o = dd.o; if (!t || o <= 0.02) return null;
+  const c = v => Math.max(0, Math.min(1, v)), s = v => { v = c(v); return v * v * (3 - 2 * v); };
+  const ch = t.H1 * (0.5 + 0.5 * s(o / 0.7)), cw = ch + (t.W1 - ch) * s((o - 0.35) / 0.65), k = 26 * Math.min(1, t.H1 / 30, t.h / 30) * dd.m * s(o / 0.3);
+  const from = -ch * 1.15, off = from + (DD_GAP - from) * o; // odległość bliższego brzegu kropli od krawędzi wyspy (ujemna: w środku)
+  return dd.place === 'below' ? [t.x + (t.w - cw) / 2, t.fy + t.h + off, cw, ch, k] : [t.x + t.w + off, t.fy + (Math.min(t.h, 40) - ch) / 2, cw, ch, k];
 }
 
 // ---------- HUD ----------

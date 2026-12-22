@@ -196,7 +196,7 @@ jobs:
         run: |
           pkill -f "Electron.app" || true; pkill -f "Aura.app" || true; sleep 2
           mkdir -p "$OUT/10-nowosci"
-          node --test test/economy.test.js test/store.test.js test/mac-icons.test.js | tee "$OUT/10-nowosci/testy.txt"
+          node --test test/economy.test.js test/store.test.js test/mac-icons.test.js test/lyrics.test.js | tee "$OUT/10-nowosci/testy.txt"
           D="$HOME/Library/Application Support/Aura"; cp "$D/aura-bledy.log" "$OUT/aura-bledy-kroki-1-9.log" 2>/dev/null || true
           rm -rf "$D"
           APP="$(ls -d dist/mac*/Aura.app | head -1)"

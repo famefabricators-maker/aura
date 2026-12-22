@@ -537,11 +537,11 @@ body.reduce .layer, body.reduce section { transition: opacity .1s linear !import
 
 /* tekst piosenki na żywo: kolumna obok odtwarzacza w karcie muzyki (bieżąca linijka wyraźna, brzegi wygaszone) */
 .m-lyrics { display: none; }
-#music.with-lyrics { padding-right: 310px; }
+/* przy 420 px zwykłe 16 px, przy 722 px miejsce na tekst — po drodze płynnie, bez skoku układu */
+#music.with-lyrics { padding-right: calc(16px + (var(--card-w) - 420px) * .9735); }
 #music.with-lyrics .m-lyric { display: none; }
 #music.lyr-out .m-lyrics { opacity: 0; transition: opacity .16s ease; } /* tekst znika, zanim wyspa się zwęzi */
-#card.lyr-hold { left: 0; transform: none; }
-#music.with-lyrics .m-lyrics { display: block; position: absolute; top: 8px; bottom: 12px; right: 16px; width: 278px; padding-left: 18px;
+#music.with-lyrics .m-lyrics { display: block; position: absolute; top: 8px; bottom: 12px; left: 428px; width: 278px; padding-left: 18px; animation: lyrIn .3s ease-out;
   border-left: 1px solid var(--line); overflow: hidden;
   -webkit-mask-image: linear-gradient(transparent 0, #000 24%, #000 76%, transparent 100%); mask-image: linear-gradient(transparent 0, #000 24%, #000 76%, transparent 100%); }
 .ln-wrap { transition: transform .5s cubic-bezier(.25, .8, .3, 1); will-change: transform; padding-right: 14px; } /* zapas na powiększoną bieżącą linijkę */
@@ -550,6 +550,13 @@ body.reduce .layer, body.reduce section { transition: opacity .1s linear !import
 .ln.cur { opacity: 1; transform: scale(1.03); }
 .ln:hover { opacity: .8; }
 .ln.gap { font-weight: 600; letter-spacing: .2em; }
+@keyframes lyrIn { from { opacity: 0; } }
+/* tekst bez czasów: równy, czytelny, przewijany kółkiem */
+#music.with-lyrics .m-lyrics.still { overflow-y: auto; scrollbar-width: none; -webkit-mask-image: linear-gradient(transparent 0, #000 8%, #000 86%, transparent 100%); mask-image: linear-gradient(transparent 0, #000 8%, #000 86%, transparent 100%); }
+.m-lyrics.still .ln-wrap { padding: 8px 14px 28px 0; will-change: auto; }
+.m-lyrics.still .ln { font-size: 13px; font-weight: 600; padding: 2px 0; opacity: .82; cursor: default; }
+.m-lyrics.still .ln.gap { height: 10px; padding: 0; }
+.ln-note { font-size: 11px; font-weight: 500; line-height: 1.35; color: var(--dim); padding-bottom: 8px; }
 
 /* ===== dopracowanie wg zasad Apple (reakcja, typografia, krawędzie) ===== */
 /* Reakcja od razu przy naciśnięciu (a nie po puszczeniu): lekkie wciśnięcie, krótki powrót */

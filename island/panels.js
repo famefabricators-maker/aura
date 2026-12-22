@@ -82,11 +82,17 @@ function renderMusic() {
   $('#mArtist').style.color = solid && albumColor ? albumColor : '';
   const art = $('#mArt');
   if (st.thumb) { if (art.getAttribute('src') !== st.thumb) art.src = st.thumb; $('#mArtNote').style.display = 'none'; } else { art.removeAttribute('src'); $('#mArtNote').style.display = ''; }
-  const bg = $('#mBg');
+  let bg = $('#mBg');
   bg.classList.toggle('on', !solid && !!st.thumb && T.surface(st.S.surface).id !== 'white');
   $('#card').classList.toggle('album', bg.classList.contains('on') && st.tab === 'music');
   const bgImg = st.thumb ? `url("${st.thumb}")` : '';
-  if (renderMusic.bg !== bgImg) { renderMusic.bg = bgImg; bg.style.backgroundImage = bgImg; }
+  if (renderMusic.bg !== bgImg) {
+    if (bgImg && renderMusic.bg && bg.classList.contains('on') && st.mode === 'card') { // nowa okładka przenika starą
+      const old = bg; bg = old.cloneNode(); old.removeAttribute('id'); old.after(bg);
+      bg.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600, easing: 'ease' }); setTimeout(() => old.remove(), 620);
+    }
+    renderMusic.bg = bgImg; bg.style.backgroundImage = bgImg;
+  }
   const app = prettyApp(m.app); const badge = $('#mBadge');
   badge.title = app; $('.m-art').title = L(`Otwórz: ${app}`, `Open: ${app}`);
   const icon = appIcons[m.app];
@@ -140,7 +146,7 @@ function drawProgress() {
   }
   $('#mPos').textContent = fmt(mediaPos());
   if (m.end > 1) $('#mEnd').textContent = '-' + fmt(m.end - mediaPos());
-  if (lyrics && lyrics.length) { const p = mediaPos(); let line = ''; for (const l of lyrics) { if (l.t <= p + 0.3) line = l.text; else break; } $('#mLyric').textContent = line; }
+  if (timed()) { const p = mediaPos(); let line = ''; for (const l of lyrics) { if (l.t <= p + 0.3) line = l.text; else break; } $('#mLyric').textContent = line; }
 }
 // pasek postępu i przewijany tekst: tylko przy otwartej karcie muzyki, najwyżej 60 kl./s (wcześniej zawsze, 144 Hz)
 let progRaf = 0, progLast = 0;
@@ -260,23 +266,38 @@ W.on('media', m => {
   if (m && m.app !== appVolApp) { appVolApp = m && m.app || ''; appVol = null; renderAppVol(); appVolTick(); } // inna aplikacja gra
 });
 let titleKey = '', titleTimer = 0;
-W.on('thumb', d => { st.thumb = d || null; albumColor = null; progColor = null; if (d) extractColor(d); renderMusic(); update(); });
+let thumbT = 0;
+W.on('thumb', d => { // między utworami okładka na chwilę znika — stara zostaje do 0,9 s, żeby kolory przeszły od razu w nowe
+  clearTimeout(thumbT);
+  const set = () => { st.thumb = d || null; if (d) extractColor(d); else { albumColor = null; progColor = null; } renderMusic(); update(); };
+  if (!d && st.thumb && st.media && st.media.has) thumbT = setTimeout(set, 900); else set();
+});
 W.on('vol', v => { st.vol = v; renderVol(); renderCall(); });
 W.on('lyrics', l => {
   st.lyricsLoading = l === 'loading'; if (st.lyricsLoading) { l = null; clearTimeout(st.lyricsLoadT); st.lyricsLoadT = setTimeout(() => { st.lyricsLoading = false; update(); }, 8000); }
+  else if (!l && st.lyricsWait) st.lyricsPanelAt = Date.now() - 2200; // szukanie skończone, tekstu nie ma: zwężamy od razu, bez 2,5 s pustej kolumny
+  st.lyricsWait = st.lyricsLoading;
   lyrics = l; st.lyricLines = l; $('#mLyric').textContent = ''; st.lyricLine = ''; buildLyrics(); update(); });
 // kolumna tekstu: wszystkie linijki, bieżąca na ok. 40% wysokości, klik w linijkę przewija utwór do niej
 let lyrCur = -1;
+function timed() { return !!(lyrics && lyrics.length && lyrics[0].t != null); } // tekst bez czasów stoi w miejscu i przewija się go kółkiem
 function buildLyrics() {
-  const wrap = $('#mLyrWrap'); wrap.textContent = ''; wrap.style.transform = ''; lyrCur = -1;
+  const wrap = $('#mLyrWrap'), box = $('#mLyrics'); wrap.textContent = ''; wrap.style.transform = ''; lyrCur = -1;
+  const still = !!(lyrics && lyrics.length && !timed()); box.classList.toggle('still', still); box.scrollTop = 0;
+  if (still) {
+    wrap.append(txt('div', 'ln-note', L('Ten utwór ma tekst bez czasów — przewijaj kółkiem', 'These lyrics have no timing — scroll to read')));
+    for (const l of lyrics) wrap.append(txt('div', 'ln' + (l.text ? '' : ' gap'), l.text));
+    return;
+  }
   for (const l of lyrics || []) {
     const d = txt('div', 'ln' + (l.text.trim() ? '' : ' gap'), l.text.trim() || '♪ ♪ ♪');
     d.onclick = () => { W.send('seek', l.t); if (st.media) { st.media.pos = l.t; st.media.upd = Date.now(); } };
     wrap.append(d);
   }
 }
+$('#mLyrics').addEventListener('wheel', e => { if ($('#mLyrics').classList.contains('still')) e.stopPropagation(); }, { passive: true });
 function scrollLyrics() {
-  if (!lyrics || !lyrics.length || !$('#music').classList.contains('with-lyrics')) return;
+  if (!timed() || !$('#music').classList.contains('with-lyrics')) return;
   const p = mediaPos(); let i = -1;
   for (let k = 0; k < lyrics.length; k++) { if (lyrics[k].t <= p + 0.3) i = k; else break; }
   if (i === lyrCur) return;
@@ -289,7 +310,7 @@ function scrollLyrics() {
 // linijka tekstu dla zamkniętej wyspy (karaoke) — liczona co 0,3 s, przerysowanie tylko przy zmianie
 setInterval(() => {
   let line = '';
-  if (lyrics && lyrics.length && st.media?.has && st.media.playing) { const p = mediaPos(); for (const l of lyrics) { if (l.t <= p + 0.3) line = l.text; else break; } }
+  if (timed() && st.media?.has && st.media.playing) { const p = mediaPos(); for (const l of lyrics) { if (l.t <= p + 0.3) line = l.text; else break; } }
   line = String(line || '').trim();
   if (line !== (st.lyricLine || '')) { st.lyricLine = line; if (!st.open) update(); }
 }, 300);
