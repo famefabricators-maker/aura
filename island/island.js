@@ -571,7 +571,7 @@ function resetCaptureIfNeeded() { const vt = capStream && capStream.getVideoTrac
 // Biały; 20% i mniej — czerwony; ładowanie — zielony z błyskawicą.
 let devList = [], ddW = 0;
 // kapsułka jak kropla: o = 0 schowana w wyspie, 1 = oderwana (v — prędkość), m = siła zlewania z wyspą, t — miejsce i rozmiar docelowy
-const dd = { o: 0, v: 0, m: 0, place: 'side', t: null };
+const dd = { o: 0, v: 0, m: 0, place: 'side', t: null, free: false, W: 0, H: 0 }; // free: już oderwana w dobrym miejscu; W, H — rozmiar kapsułki
 const DD_GAP = 8, DD_H = 36;
 const DD_ICON = { mouse: 'mouse', headset: 'headphones', keyboard: 'keyboard', bt: 'bt' };
 const DD_R = 10.5, DD_C = 2 * Math.PI * DD_R;
@@ -601,15 +601,16 @@ function devDotsPlace(w, h) { // miejsce dla wyspy o tym rozmiarze
   const fy = atBottom() ? innerHeight - (boxY(h) + h) : boxY(h);
   return !ddSlim(h) && fy + h + DD_GAP + DD_H < innerHeight - 4 ? 'below' : null;
 }
-// Wywoływane co klatkę (true, dopóki się rusza). Gdy wyspa zmienia rozmiar albo kapsułka ma się przenieść, wyspa ją wciąga,
-// a gdy kształt prawie stoi — wypuszcza jak kroplę: szyjka się wyciąga, zwęża i pęka, kropla rozlewa się w kapsułkę.
+// Wywoływane co klatkę (true, dopóki się rusza). Oderwana kapsułka zostaje oderwana i jedzie z krawędzią wyspy. Tylko gdy musi
+// się przenieść (z boku nad szeroką kartę i z powrotem), wyspa ją wciąga, a gdy kształt prawie stoi — wypuszcza jak kroplę: szyjka się wyciąga, zwęża i pęka, kropla rozlewa się w kapsułkę.
 function placeDevDots(x, y, w, h, dt) {
   const box = $('#devDots');
   if (devList.length && !ddW) ddW = box.offsetWidth;
   const want = devDotsPlace(target.w, target.h), slim = ddSlim(h);
   const resizing = Math.abs(target.w - w) > 22 || (dd.place === 'below' && Math.abs(target.h - h) > 22) || slim !== ddSlim(target.h);
   if (dd.o <= 0.02 && want) dd.place = want;
-  const goal = want && !resizing && want === dd.place ? 1 : 0;
+  if (want !== dd.place) dd.free = false; else if (!resizing) dd.free = true;
+  const goal = dd.free ? 1 : 0;
   // wciąganie szybkie i bez odbicia; wypuszczanie sprężyste (przy ograniczonym ruchu bez odbicia)
   dt = Math.min(0.034, dt || 0.016);
   const K = goal ? 190 : 620, C = 2 * (goal && !st.reduce ? 0.68 : 1) * Math.sqrt(K);
@@ -624,8 +625,10 @@ function placeDevDots(x, y, w, h, dt) {
   if (m || dd.m > 0.004) { dd.m = m || dd.m * Math.exp(-dt / 0.28); if (!m) moving = true; } else dd.m = 0;
   const fy = atBottom() ? innerHeight - (boxY(h) + h) : boxY(h);        // górna krawędź wyspy liczona od krawędzi ekranu
   const W1 = slim ? Math.max(24, devList.length * 24) : (ddW || 140), H1 = slim ? Math.max(2, Math.min(h, 6)) : DD_H;
-  dd.t = { x, w, h, fy, W1, H1, slim };
-  const r = devCapsule(), a = slim || !r ? 0 : Math.max(0, Math.min(1, (dd.o - 0.8) / 0.18));
+  // kreska ↔ kapsułka: rozmiar dochodzi płynnie
+  if (dd.o <= 0.02) { dd.W = W1; dd.H = H1; } else for (const [q, v] of [['W', W1], ['H', H1]]) { if (Math.abs(v - dd[q]) > 0.2) { dd[q] += (v - dd[q]) * (1 - Math.exp(-dt * 13)); moving = true; } else dd[q] = v; }
+  dd.t = { x, w, h, fy, W1: dd.W, H1: dd.H };
+  const r = devCapsule(), a = r ? Math.max(0, Math.min(1, (dd.o - 0.8) / 0.18)) * Math.max(0, Math.min(1, (dd.H - 22) / 12)) : 0;
   box.style.visibility = a > 0.01 ? 'visible' : 'hidden';
   if (r) { box.style.left = (r[0] + (r[2] - ddW) / 2) + 'px'; box.style.top = (atBottom() ? innerHeight - (r[1] + r[3] / 2) - DD_H / 2 : r[1] + r[3] / 2 - DD_H / 2) + 'px'; }
   box.style.opacity = a.toFixed(3);
