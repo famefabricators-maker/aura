@@ -2,6 +2,23 @@
    Nowa wersja = nowy wpis NA GÓRZE, po polsku i po angielsku. */
 window.AURA_CHANGES = [
   {
+    v: '2.2.27', date: '2026-12-22',
+    pl: ['Tryb telewizora: muzyka na cały ekran. Kolory albumu rozlewają się z wyspy jak woda, w środku jest okładka, a pod nią tekst piosenki, przewijanie i głośność. Włączysz go przyciskiem w karcie Muzyka albo Ctrl+Alt+V.',
+      'Tryb telewizora może włączyć się sam, gdy gra muzyka, a nikt nie używa komputera przez 3, 5, 10 albo 15 minut. Ruch myszy go chowa. Ustawienia → Ogólne → „Tryb telewizora” (domyślnie wyłączone).',
+      'Ekran komputera na telefonie (Windows): karta „Ekran” w PC Decku pokazuje monitor na żywo i pozwala sterować kursorem jak na gładziku. Każdy telefon wymaga zgody na wyspie, a podczas oglądania świeci czerwona kropka. Używaj w domowym Wi‑Fi, bo obraz nie jest szyfrowany.',
+      'Teksty piosenek: Aura znajduje tekst do większej liczby utworów, a gdy tekst nie ma czasów, i tak go pokazuje.',
+      'Płynniejsza wyspa: gdy następny utwór nie ma tekstu, wyspa zwęża się łagodnie razem z ikonami i kolorami, a bateria myszy i słuchawek odrywa się od niej jak kropla wody.',
+      'Mniej pamięci RAM, zwłaszcza na Windows 11 ze szkłem na żywo.',
+      'Mac: prawdziwe ikony programów w szukaniu i Launcherze.'],
+    en: ['TV mode: music on the whole screen. Album colours spread from the island like water, with the cover in the middle and lyrics, seeking and volume below. Turn it on with the button in the Music card or Ctrl+Alt+V.',
+      'TV mode can turn on by itself when music is playing and nobody uses the computer for 3, 5, 10 or 15 minutes. Moving the mouse hides it. Settings → General → “TV mode” (off by default).',
+      'Your computer screen on your phone (Windows): the “Screen” tab in PC Deck shows the monitor live and lets you move the cursor like on a touchpad. Every phone needs approval on the island, and a red dot is lit while someone is watching. Use it on your home Wi‑Fi, because the picture is not encrypted.',
+      'Song lyrics: Aura finds lyrics for more tracks, and shows them even when they have no timing.',
+      'A smoother island: when the next track has no lyrics, the island narrows gently together with its icons and colours, and the mouse and headset battery splits off like a drop of water.',
+      'Less RAM, especially on Windows 11 with live glass.',
+      'Mac: real app icons in search and the Launcher.'],
+  },
+  {
     v: '2.2.26', date: '2026-12-22',
     pl: ['Tryb oszczędny: gdy działa gra (także w oknie albo w tle), komputer jest na baterii lub karta graficzna jest zajęta, szkło robi się przydymione i Aura przestaje kopiować obraz ekranu. Szkło wraca samo. Ustawienia → Wygląd → „Tryb oszczędny”.',
       'Szukanie na wyspie: Ctrl+Alt+G albo lupa. Programy, karty, pliki z półki, tekst ze schowka i ustawienia w jednym miejscu.',
