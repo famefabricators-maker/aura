@@ -10,6 +10,8 @@
   const find = async q => { const b = document.querySelector('#sText'); b.value = q; b.dispatchEvent(new Event('input')); await z(300); return [...document.querySelectorAll('#sList .row b')].slice(0, 4).map(x => x.textContent).join(' | '); };
   const calc = await find('calc'), dark = await find(LANG === 'en' ? 'accent' : 'akcent');
   ok('szuka programu', /Calculator/i.test(calc), calc); ok('szuka ustawienia', /(accent|akcent)/i.test(dark), dark);
+  const ic = await Promise.all(apps.slice(0, 40).map(a => W.invoke('search-icon', a.id)));
+  ok('ikony programów', ic.every(x => /^data:image\/png/.test(x || '')) && new Set(ic).size > ic.length * 0.8, ic.filter(Boolean).length + '/' + ic.length + ', różnych ' + new Set(ic).size);
   document.querySelector('#sText').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await z(900);
   ok('Esc zamyka', !st.open && st.tab !== 'search', st.mode + ' ' + st.tab);
   await W.invoke('settings-set', { surface: 'glass', economy: 'on' }); await z(500);

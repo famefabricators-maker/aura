@@ -30,8 +30,9 @@ process.env.AURA_CACHE = path.join(app.getPath('userData'), 'native'); // tu pom
 // czemu Aura nie startuje, bez dostępu do komputera użytkownika.
 const logError = (kind, e) => { try { fs.appendFileSync(path.join(app.getPath('userData'), 'aura-bledy.log'), `${new Date().toISOString()} ${app.getVersion()} ${kind}: ${(e && e.stack) || e}\n`); } catch {} };
 // Ikona pliku/aplikacji. macOS 26: app.getFileIcon w Electronie 45 wywraca całą Aurę (EXC_BREAKPOINT w wątku tła,
-// np. przy ikonie Spotify zaraz po starcie) — na Macu bez ikon systemowych, Aura ma własne zastępcze.
-const fileIcon = (p, opts = { size: 'large' }) => (process.platform === 'darwin' ? Promise.resolve(nativeImage.createEmpty()) : app.getFileIcon(p, opts));
+// np. przy ikonie Spotify zaraz po starcie) — na Macu ikony programów daje osobny proces (lib/mac-icons.js), a dla innych plików Aura ma zastępcze.
+const macIcon = process.platform === 'darwin' ? require('./lib/mac-icons').macIcons() : null;
+const fileIcon = (p, opts = { size: 'large' }) => (macIcon ? macIcon(p).then(b => (b ? nativeImage.createFromBuffer(b) : nativeImage.createEmpty())) : app.getFileIcon(p, opts));
 process.on('uncaughtException', e => logError('wyjątek', e));
 process.on('unhandledRejection', e => logError('obietnica', e));
 app.on('render-process-gone', (_, wc, d) => logError('okno', `${d.reason} (${d.exitCode}) ${wc && wc.getURL().split('/').slice(-2).join('/')}`));
