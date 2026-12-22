@@ -171,6 +171,9 @@ section.on { opacity: 1; pointer-events: auto; transition: opacity .2s ease .05s
 /* przełącznik tekstu piosenki: zawsze widoczny, przygaszony; akcent, gdy włączony */
 .m-lyr { position: absolute; top: -2px; right: 18px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; color: var(--dim); opacity: .55; }
 .m-lyr .i { width: 15px; height: 15px; }
+.m-tv { position: absolute; top: -2px; right: 42px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; color: var(--dim); opacity: .7; }
+.m-tv .i { width: 15px; height: 15px; }
+.m-tv:hover { opacity: 1; color: var(--fg); background: var(--row); }
 .m-lyr:hover { opacity: 1; background: var(--row); }
 .m-lyr.on { color: var(--accent); opacity: 1; }
 .m-lyric:empty { display: none; }

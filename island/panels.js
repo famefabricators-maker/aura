@@ -178,6 +178,7 @@ prog.addEventListener('pointercancel', endSeek);
 $('#bPlay').onclick = () => { W.send('media', 'toggle'); if (st.media) { st.media.playing = !st.media.playing; st.media.pos = mediaPos(); st.media.upd = Date.now(); renderMusic(); update(); } };
 $('#bNext').onclick = () => W.send('media', 'next');
 $('#bPrev').onclick = () => W.send('media', 'prev');
+$('#mTv').innerHTML = I.svg('tv'); $('#mTv').onclick = e => { e.stopPropagation(); W.send('stage-toggle'); };
 $('#mLyr').innerHTML = I.svg('lyrics');
 $('#mLyr').onclick = e => { e.stopPropagation(); W.invoke('settings-set', { lyrics: !st.S.lyrics }); };
 document.addEventListener('settings', () => $('#mLyr').classList.toggle('on', !!st.S.lyrics));

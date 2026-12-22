@@ -119,12 +119,32 @@ let userHidden = false, fsHidden = false, alertActive = false;
 // wszystko, co dostaje wyspa, dostaje też jej podgląd w ustawieniach — oprócz rzeczy o prawdziwym oknie (otwarcie, ekran, kursor)
 const PREVIEW_SKIP = new Set(['open', 'screen', 'cursor', 'goto-tab']);
 let previewView = null;
+const STAGE_CH = new Set(['media', 'thumb', 'lyrics']); let lastLyrics = null; // to samo dostaje tryb telewizora
 const send = (ch, payload, win = island) => {
+  if (win === island && STAGE_CH.has(ch)) { if (ch === 'lyrics') lastLyrics = payload; if (!quitting) stage.send(ch, payload); }
   if (!quitting && win && !win.isDestroyed()) win.webContents.send(ch, payload);
   if (win === island && previewView && !PREVIEW_SKIP.has(ch)) { try { if (!previewView.webContents.isDestroyed()) previewView.webContents.send(ch, payload); } catch {} }
 };
 const both = (ch, payload) => { send(ch, payload, island); send(ch, payload, settingsWin); };
 const newId = () => crypto.randomBytes(6).toString('hex');
+
+// ---------- tryb telewizora (lib/stage.js) ----------
+const stage = new (require('./lib/stage').Stage)({
+  preload: path.join(__dirname, 'preload.js'),
+  display: () => screen.getPrimaryDisplay(),
+  origin: () => { const b = island && !island.isDestroyed() ? island.getBounds() : { x: 0, y: 0 }, r = rects.c; return { x: b.x + r.x, y: b.y + r.y, w: r.w, h: Math.max(8, r.h) }; },
+  state: () => ({ media: sys.media || null, thumb: sys.thumb || null, lyrics: S().lyrics ? lastLyrics : null }),
+  changed: () => { if (!quitting) applyFullscreen(); },
+});
+function toggleStage() {
+  if (!stage.on && open) { open = false; pin = false; send('open', false); } // karta się zwija, a woda wypływa z wyspy
+  stage.toggle();
+}
+ipcMain.on('stage-toggle', toggleStage);
+ipcMain.on('stage-ready', () => stage.ready());
+ipcMain.on('stage-covered', (_, v) => stage.setCovered(v));
+ipcMain.on('stage-closed', () => stage.destroy());
+ipcMain.handle('stage-state', () => stage.info());
 
 // ---------- okno wyspy ----------
 function place() {
@@ -411,6 +431,7 @@ ipcMain.handle('settings-pos', () => { sendSettingsPos(); return true; });
 // ---------- skróty klawiszowe ----------
 const HOTKEY_ACTIONS = {
   open: () => { pin = !open; pinEntered = false; if (!pin) { open = false; send('open', false); } },
+  stage: () => toggleStage(),
   search: () => (searching ? endSearch({ close: true, back: true }) : openSearch()),
   hide: () => { userHidden = !userHidden; applyVisibility(); },
   playPause: () => helper.send({ c: 'media', a: 'toggle' }),
@@ -519,8 +540,9 @@ helper.on('thumb', m => { sys.thumb = m.data; send('thumb', m.data); if (taskbar
 let gameOn = false, fsOn = false;
 // pasek dla graczy: zamiast chować wyspę, pokazuje wąski pasek CPU/GPU/RAM nad grą (też po włączeniu opcji w trakcie gry)
 function applyFullscreen() {
-  gameOn = fsOn && !!S().gamerOverlay;
-  fsHidden = fsOn && S().hideInFullscreen && !gameOn;
+  const tv = stage.holds; // tryb telewizora też jest „pełnym ekranem”: bez paska dla graczy, wyspa znika dopiero, gdy tło się rozleje
+  gameOn = fsOn && !tv && !!S().gamerOverlay;
+  fsHidden = tv ? stage.hidesIsland : fsOn && S().hideInFullscreen && !gameOn;
   send('game', gameOn);
   applyVisibility();
 }

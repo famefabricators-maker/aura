@@ -1,0 +1,164 @@
+/* Tryb telewizora. Tło to jeden shader: kropla rośnie z miejsca wyspy, zalewa ekran, a potem powoli faluje w kolorach okładki. */
+const W = window.wyspa, I = window.ICONS, $ = s => document.querySelector(s);
+const st = { media: null, thumb: null, lines: null, origin: { x: innerWidth / 2 - 90, y: innerHeight - 50, w: 180, h: 36 } };
+for (const [id, ico, pl, en] of [['prev', 'prev', 'Poprzedni utwór', 'Previous track'], ['nextT', 'next', 'Następny utwór', 'Next track'], ['close', 'x', 'Zamknij (Esc)', 'Close (Esc)']]) { const b = $('#' + id); b.innerHTML = I.svg(ico); b.title = L(pl, en); b.setAttribute('aria-label', L(pl, en)); }
+$('#note').innerHTML = I.svg('music');
+
+// ---------- woda ----------
+const cv = $('#water'), gl = cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, powerPreference: 'low-power' });
+const VS = `#version 300 es
+in vec2 a; void main(){ gl_Position = vec4(a, 0.0, 1.0); }`;
+const FS = `#version 300 es
+precision highp float;
+uniform vec2 u_px, u_res; uniform vec4 u_o; uniform float u_t, u_time, u_mix, u_dim, u_up; uniform sampler2D u_a, u_b; out vec4 o;
+float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+float smin(float a, float b, float k){ float h = max(k - abs(a - b), 0.0) / k; return min(a, b) - h * h * k * 0.25; }
+float box(vec2 p, vec2 b){ float r = min(b.x, b.y); vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
+float water(vec2 p){
+  vec2 c = u_o.xy; float H = u_res.y, far = length(vec2(max(c.x, u_res.x - c.x), H)) * 1.32;
+  float s = smoothstep(0.0, 0.07, u_t), R = far * pow(u_t, 2.1);
+  float d = box(p - c, u_o.zw * 0.5 * s);
+  // słup wody idzie najpierw w stronę środka ekranu, potem rozlewa się na boki
+  vec2 q = p - c - vec2(0.0, u_up * R * 0.42); q.x *= mix(1.5, 0.92, smoothstep(0.1, 0.6, u_t));
+  float n = noise(q / (90.0 + R * 0.34) + vec2(u_time * 0.35, -u_up * u_time * 0.8)) * 0.68 + noise(q / (40.0 + R * 0.13) - vec2(0.0, u_time * 0.9)) * 0.32;
+  d = smin(d, length(q) - R * (0.86 + 0.36 * n), 34.0 + R * 0.25);
+  // krople lecą przed falą i zlewają się z nią
+  for (int i = 0; i < 6; i++) {
+    float f = float(i), a = clamp((u_t - 0.06 - f * 0.035) / 0.5, 0.0, 1.0); if (a <= 0.0) continue;
+    vec2 g = c + vec2((hash(vec2(f, 3.0)) - 0.5) * u_res.x * 0.62 * a, u_up * H * (0.5 + 0.42 * hash(vec2(f, 7.0))) * (1.0 - pow(1.0 - a, 2.2)));
+    d = smin(d, length(p - g) - (12.0 + 24.0 * hash(vec2(f, 11.0))) * smoothstep(0.0, 0.2, a), 46.0);
+  }
+  return d;
+}
+vec3 album(vec2 uv){
+  float t = u_time * 0.12;
+  uv += 0.13 * sin(vec2(uv.y * 3.1 + t * 1.3, uv.x * 2.6 - t)) + 0.06 * sin(vec2(uv.y * 6.3 - t * 1.7, uv.x * 5.2 + t * 1.4));
+  uv = clamp(uv * 0.86 + 0.07, 0.02, 0.98);
+  return mix(texture(u_a, uv).rgb, texture(u_b, uv).rgb, u_mix);
+}
+void main(){
+  vec2 p = vec2(gl_FragCoord.x, u_px.y - gl_FragCoord.y) * u_res / u_px, uv = p / u_res;
+  float al = 1.0, rim = 0.0;
+  if (u_t < 1.0) {
+    float d = water(p), e = u_res.x / u_px.x; al = clamp(0.5 - d / e, 0.0, 1.0);
+    if (al <= 0.0) { o = vec4(0.0); return; }
+    // brzeg jak soczewka: załamuje kolory i łapie światło
+    vec2 g = vec2(water(p + vec2(2.0, 0.0)) - d, water(p + vec2(0.0, 2.0)) - d) * 0.5; float k = exp(min(d, 0.0) / 34.0);
+    uv -= g * k * 0.16; rim = exp(-abs(d + 3.0) / 3.2) * (0.35 + 0.4 * max(0.0, dot(g, normalize(vec2(-0.5, -0.8))))) + k * 0.07;
+  }
+  vec3 c = album(uv); float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  c = max(mix(vec3(l), c, 1.28), 0.0) * u_dim;
+  vec2 v = p / u_res - 0.5; c *= 1.0 - dot(v, v) * 0.95;
+  c += rim; c += (hash(gl_FragCoord.xy + fract(u_time)) - 0.5) / 160.0;
+  o = vec4(clamp(c, 0.0, 1.0) * al, al);
+}`;
+let loc = {}, tex = [], mixAt = 0, front = 0, dims = [0.6, 0.6], hasArt = false;
+function initGL() {
+  if (!gl) return false;
+  const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
+  const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr); gl.useProgram(pr);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  const a = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
+  for (const n of ['u_px', 'u_res', 'u_o', 'u_t', 'u_time', 'u_mix', 'u_dim', 'u_up', 'u_a', 'u_b']) loc[n] = gl.getUniformLocation(pr, n);
+  tex = [0, 1].map(i => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return t; });
+  gl.uniform1i(loc.u_a, 0); gl.uniform1i(loc.u_b, 1);
+  return true;
+}
+// okładka → mała, mocno rozmyta plama kolorów; jasne okładki ciemniej, żeby biały tekst był czytelny
+function paint(img) {
+  const c = document.createElement('canvas'); c.width = c.height = 96; const x = c.getContext('2d', { willReadFrequently: true });
+  if (img) { x.filter = 'blur(9px)'; x.drawImage(img, -14, -14, 124, 124); }
+  else { const g = x.createLinearGradient(0, 0, 96, 96); g.addColorStop(0, '#33406e'); g.addColorStop(1, '#6a3560'); x.fillStyle = g; x.fillRect(0, 0, 96, 96); }
+  const d = x.getImageData(0, 0, 96, 96).data; let l = 0; for (let i = 0; i < d.length; i += 4) l += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+  l /= d.length / 4 * 255;
+  const to = hasArt ? 1 - front : front; hasArt = true;
+  gl.activeTexture(gl.TEXTURE0 + to); gl.bindTexture(gl.TEXTURE_2D, tex[to]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+  dims[to] = Math.min(0.92, 0.3 / Math.max(l, 0.05)); front = to; mixAt = performance.now();
+}
+let mode = 'wait', t0 = 0, rev = 0, last = 0, from = 1;
+const OPEN = 1700, CLOSE = 1050;
+function size(k) { const w = Math.round(innerWidth * k), h = Math.round(innerHeight * k); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; gl.viewport(0, 0, w, h); } }
+function frame(now) {
+  if (mode === 'gone') return;
+  requestAnimationFrame(frame);
+  const moving = mode === 'open' || mode === 'close', mixing = now - mixAt < 1300;
+  if (!moving && now - last < (mixing ? 15 : 32)) return; // rozlane tło faluje powoli: 30 klatek na sekundę i połowa rozdzielczości wystarczą
+  last = now;
+  if (mode === 'open') { rev = Math.min(1, (now - t0) / OPEN); if (rev > 0.54 && !document.body.classList.contains('shown')) document.body.classList.add('shown'); if (rev >= 1) { mode = 'full'; W.send('stage-covered', true); } }
+  if (mode === 'close') { const k = Math.min(1, (now - t0) / CLOSE); rev = from * (1 - k * k * (3 - 2 * k)); if (k >= 1) { mode = 'gone'; gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); W.send('stage-closed'); return; } }
+  size(mode === 'full' ? 0.5 : 1);
+  let m = Math.min(1, (now - mixAt) / 1200); m = m * m * (3 - 2 * m); const b = front === 1 ? m : 1 - m;
+  const o = st.origin, cy = o.y + o.h / 2;
+  gl.uniform2f(loc.u_px, cv.width, cv.height); gl.uniform2f(loc.u_res, innerWidth, innerHeight); gl.uniform4f(loc.u_o, o.x + o.w / 2, cy, o.w, o.h);
+  gl.uniform1f(loc.u_t, rev); gl.uniform1f(loc.u_time, now / 1000 % 3600); gl.uniform1f(loc.u_mix, b); gl.uniform1f(loc.u_dim, dims[0] * (1 - b) + dims[1] * b); gl.uniform1f(loc.u_up, cy > innerHeight / 2 ? -1 : 1);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+}
+function shut() { if (mode === 'close' || mode === 'gone') return; from = rev; t0 = performance.now(); mode = 'close'; document.body.classList.add('closing'); document.body.classList.remove('shown'); }
+
+// ---------- utwór ----------
+const fmt = s => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
+const pos = () => { const m = st.media; if (!m) return 0; let p = m.pos || 0; if (m.playing && m.upd) p += (Date.now() - m.upd) / 1000; return m.end > 0 ? Math.min(p, m.end) : p; };
+const FADE = { duration: 420, easing: 'ease' };
+function put(node, text) { // napis przenika, a nie podmienia się skokiem
+  if (node.dataset.v === text) return; node.dataset.v = text;
+  if (!document.body.classList.contains('shown')) { node.textContent = text; return; }
+  node.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, fill: 'forwards' }).onfinish = e => { node.textContent = node.dataset.v; e.target.cancel(); node.animate([{ opacity: 0 }, { opacity: 1 }], FADE); };
+}
+function setMedia(m) {
+  st.media = m; const has = !!(m && m.has && (m.title || m.artist));
+  document.body.classList.toggle('empty', !has); document.body.classList.toggle('paused', !has || !m.playing);
+  put($('#title'), has ? m.title || L('Bez tytułu', 'Untitled') : L('Nic teraz nie gra', 'Nothing is playing')); put($('#artist'), has ? m.artist || '' : L('Włącz muzykę, a pojawi się tutaj.', 'Play some music and it will appear here.'));
+  const p = $('#play'), ico = has && m.playing ? 'pause' : 'play'; if (p.dataset.i !== ico) { p.dataset.i = ico; p.innerHTML = I.svg(ico); p.title = ico === 'pause' ? L('Pauza', 'Pause') : L('Odtwórz', 'Play'); p.setAttribute('aria-label', p.title); }
+  tick();
+}
+let thumbT = 0;
+function setThumb(d, now) { // między utworami okładka znika na chwilę — stara czeka na nową
+  clearTimeout(thumbT); if (!d && !now) { thumbT = setTimeout(() => setThumb(null, true), 1200); return Promise.resolve(); }
+  if (d && d === st.thumb) return Promise.resolve(); st.thumb = d;
+  return new Promise(done => {
+    const old = [...$('#cover').querySelectorAll('img')], drop = () => old.forEach(i => { i.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 700, fill: 'forwards' }).onfinish = () => i.remove(); });
+    if (!d) { drop(); paint(null); return done(); }
+    const im = new Image(); im.alt = '';
+    im.onload = () => { if (st.thumb !== d) return done(); $('#cover').append(im); if (old.length) im.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700, easing: 'ease' }).onfinish = () => old.forEach(i => i.remove()); paint(im); done(); };
+    im.onerror = () => { drop(); paint(null); done(); };
+    im.src = d;
+  });
+}
+function setLyrics(l) { if (l === 'loading') l = null; st.lines = l && l.length && l[0].t != null ? l : null; tick(); }
+function tick() {
+  const m = st.media; if (!m || !m.has) { $('#lyr').classList.remove('on'); return; }
+  const p = pos(); $('#pos').textContent = fmt(p); $('#end').textContent = m.end > 1 ? '-' + fmt(m.end - p) : ''; $('#fill').style.transform = `translateX(${m.end > 1 ? (p / m.end - 1) * 100 : -100}%)`;
+  const l = st.lines; $('#lyr').classList.toggle('on', !!l); if (!l) return;
+  let i = -1; while (i + 1 < l.length && l[i + 1].t <= p + 0.3) i++;
+  put($('#now'), i < 0 ? '♪' : l[i].text.trim() || '♪'); put($('#next'), (l[i + 1] && l[i + 1].text.trim()) || '');
+}
+setInterval(tick, 200);
+
+// ---------- sterowanie ----------
+let idleT = 0;
+const wake = () => { document.body.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => document.body.classList.add('idle'), 2600); };
+let lx = -1, ly = -1;
+addEventListener('mousemove', e => { if (Math.abs(e.screenX - lx) + Math.abs(e.screenY - ly) > 3 && lx >= 0) wake(); lx = e.screenX; ly = e.screenY; });
+document.body.classList.add('idle');
+const cmd = a => W.send('media', a);
+$('#prev').onclick = () => cmd('prev'); $('#nextT').onclick = () => cmd('next'); $('#play').onclick = () => cmd('toggle'); $('#close').onclick = () => W.send('stage-toggle');
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') W.send('stage-toggle');
+  else if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); cmd('toggle'); } else if (e.key === 'ArrowRight') cmd('next'); else if (e.key === 'ArrowLeft') cmd('prev');
+});
+W.on('media', setMedia); W.on('thumb', d => setThumb(d)); W.on('lyrics', setLyrics); W.on('stage', c => { if (c === 'close') shut(); });
+
+(async () => {
+  const s = await W.invoke('stage-state');
+  if (s.origin) st.origin = s.origin;
+  $('#cover').style.setProperty('--from', (st.origin.y > innerHeight / 2 ? 30 : -30) + 'vh');
+  let ok = false; try { ok = initGL(); } catch (e) { console.error(e); }
+  if (!ok) { document.body.style.background = '#15161d'; window.paint = () => {}; }
+  setMedia(s.media); setLyrics(s.lyrics); await setThumb(s.thumb, true); mixAt = -1e4;
+  W.send('stage-ready');
+  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+  t0 = performance.now();
+  if (ok) { mode = 'open'; requestAnimationFrame(frame); }
+  else { document.body.classList.add('shown'); W.send('stage-covered', true); W.on('stage', () => W.send('stage-closed')); }
+})();

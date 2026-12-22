@@ -11,7 +11,7 @@
   const EN = {
     // wyspa
     'Ustawienia': 'Settings', 'Szukaj': 'Search', 'Program, plik z półki, schowek, ustawienie…': 'App, shelf file, clipboard, setting…', 'Tło: kolory albumu / jednolite': 'Background: album colours / solid',
-    'Tekst piosenki: włącz / wyłącz (pobierany z LRCLIB)': 'Song lyrics: on / off (from LRCLIB)', 'Nazwa': 'Name',
+    'Muzyka na cały ekran': 'Full-screen music', 'Tekst piosenki: włącz / wyłącz (pobierany z LRCLIB)': 'Song lyrics: on / off (from LRCLIB)', 'Nazwa': 'Name',
     'Upuść tu plik albo kliknij, żeby wysłać pliki z półki przez AirDrop': 'Drop a file here or click to send the shelf files with AirDrop',
     'Wyczyść półkę': 'Clear the shelf', 'Kod QR': 'QR code', 'Karty / lista': 'Cards / list', 'Wróć': 'Back',
     'Dodaj zadanie…': 'Add a task…', 'Szybka notatka…': 'Quick note…', 'Przypomnienia': 'Reminders', 'Przypomnij mi…': 'Remind me…',
