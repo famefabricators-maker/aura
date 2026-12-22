@@ -386,6 +386,7 @@ function renderPill() {
   const ignore = st.S.privacyIgnore || [];
   const mic = st.inuse.mic.filter(a => !ignore.includes(useName(a))).length, cam = st.inuse.cam.filter(a => !ignore.includes(useName(a))).length;
   dot.className = 'pdot' + (st.S.privacyDot ? (cam ? ' cam' : mic ? ' mic' : '') : '');
+  if (st.phoneView) dot.className = 'pdot view'; // telefon ogląda ekran: zawsze widoczne, niezależnie od ustawień
 }
 setInterval(() => { if (st.mode === 'pill') renderPill(); }, 1000);
 

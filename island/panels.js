@@ -887,6 +887,8 @@ function renderDeck() {
   const box = $('#dkDev'); box.textContent = '';
   for (const d of s.devices || []) {
     const r = el('div'); const dot = el('i', d.connected ? 'on' : ''); r.append(dot, txt('span', '', d.name || L('Telefon', 'Phone')));
+    if (d.viewing) { r.append(txt('small', 'dk-view', L('ogląda ekran', 'viewing the screen'))); const z = el('button', 'link', null); z.textContent = L('Zatrzymaj', 'Stop'); z.onclick = () => W.send('deck-screen-stop'); r.append(z); }
+    else if (d.screen) { const z = el('button', 'link', null); z.textContent = L('Cofnij zgodę na ekran', 'Revoke screen access'); z.onclick = () => W.send('deck-screen-revoke', d.id); r.append(z); }
     const x = el('button', 'link', null); x.textContent = L('Odłącz', 'Unpair'); x.onclick = () => W.send('deck-forget', d.id); r.append(x);
     box.append(r);
   }
@@ -896,6 +898,16 @@ W.on('deck', s => { deckState = s; renderDeck(); });
 $('#dkStart').onclick = async () => { $('#dkStart').textContent = L('Włączam…', 'Turning on…'); deckState = await W.invoke('deck-start'); $('#dkStart').textContent = L('Włącz PC Deck', 'Turn on PC Deck'); renderDeck(); };
 $('#dkStop').onclick = () => W.send('deck-stop');
 $('#dkReset').onclick = () => W.send('deck-reset');
+let screenAlert = null;
+W.on('deck-view', on => { st.phoneView = !!on; update(); });
+W.on('deck-screen', r => {
+  if (!r) { if (screenAlert && st.alert === screenAlert) closeAlert(); screenAlert = null; return; }
+  const say = how => () => { screenAlert = null; closeAlert(); W.send('deck-screen-answer', { id: r.id, how }); };
+  screenAlert = { icon: 'phone', title: L(`Pokazać ekran na „${r.name || 'Telefon'}”?`, `Show the screen on “${r.name || 'Phone'}”?`), body: L('Telefon zobaczy cały monitor i będzie mógł klikać', 'The phone will see the whole monitor and can click'), actions: [
+    { label: L('Odrzuć', 'Reject'), fn: say('no') }, { label: L('Zawsze', 'Always'), fn: say('always') }, { label: L('Tylko teraz', 'Just now'), accent: true, fn: say('once') },
+  ] };
+  showAlert(screenAlert);
+});
 W.on('deck-pair', r => {
   showAlert({ icon: 'phone', title: L(`Połączyć telefon „${r.name || 'Telefon'}”?`, `Pair the phone “${r.name || 'Phone'}”?`), body: L(`Kod na telefonie: ${r.code} · ${r.ip || ''}`, `Code on the phone: ${r.code} · ${r.ip || ''}`), actions: [
     { label: L('Odrzuć', 'Reject'), fn: () => { W.send('deck-answer', { id: r.id, ok: false }); closeAlert(); } },

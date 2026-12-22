@@ -49,6 +49,7 @@ body.nogl #isl { background: var(--surface); }
 #viz.on { display: block; }
 .pdot { width: 6px; height: 6px; border-radius: 50%; display: none; }
 .pdot.mic { display: block; background: #ff9f0a; }
+.pdot.view { display: block; background: #ff453a; }
 .pdot.cam { display: block; background: #30d158; }
 
 /* zwierzak */
@@ -462,6 +463,7 @@ body.notch .card { padding-top: var(--nh-o); }
 .dk-dev div { display: flex; align-items: center; gap: 6px; font-size: 11.5px; }
 .dk-dev i { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); flex: none; }
 .dk-dev i.on { background: #30d158; }
+.dk-dev .dk-view { color: #ff6961; flex: none; }
 .dk-dev span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dk-act { display: flex; gap: 14px; margin-top: 4px; }
 .dk-info small.dk-hint { color: var(--faint); font-size: 10px; word-break: normal; }

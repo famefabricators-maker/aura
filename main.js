@@ -122,7 +122,8 @@ let userHidden = false, fsHidden = false, alertActive = false;
 // wszystko, co dostaje wyspa, dostaje też jej podgląd w ustawieniach — oprócz rzeczy o prawdziwym oknie (otwarcie, ekran, kursor)
 const PREVIEW_SKIP = new Set(['open', 'screen', 'cursor', 'goto-tab']);
 let previewView = null;
-const STAGE_CH = new Set(['media', 'thumb', 'lyrics']); let lastLyrics = null; // to samo dostaje tryb telewizora
+let viewWin = null; // okno podglądu monitora dla telefonu (PC Deck)
+const STAGE_CH = new Set(['media', 'thumb', 'lyrics', 'vol']); let lastLyrics = null; // to samo dostaje tryb telewizora
 const send = (ch, payload, win = island) => {
   if (win === island && STAGE_CH.has(ch)) { if (ch === 'lyrics') lastLyrics = payload; if (!quitting) stage.send(ch, payload); }
   if (!quitting && win && !win.isDestroyed()) win.webContents.send(ch, payload);
@@ -136,7 +137,7 @@ const stage = new (require('./lib/stage').Stage)({
   preload: path.join(__dirname, 'preload.js'),
   display: () => screen.getPrimaryDisplay(),
   origin: () => { const b = island && !island.isDestroyed() ? island.getBounds() : { x: 0, y: 0 }, r = rects.c; return { x: b.x + r.x, y: b.y + r.y, w: r.w, h: Math.max(8, r.h) }; },
-  state: () => ({ media: sys.media || null, thumb: sys.thumb || null, lyrics: S().lyrics ? lastLyrics : null, words: S().lyrics && S().stageLyrics !== false }),
+  state: () => ({ vol: sys.vol || null, media: sys.media || null, thumb: sys.thumb || null, lyrics: S().lyrics ? lastLyrics : null, words: S().lyrics && S().stageLyrics !== false }),
   changed: () => { if (!quitting) applyFullscreen(); },
 });
 function toggleStage() {
@@ -211,7 +212,7 @@ function applyGlassProtection() {
   // Szkło czyta obraz ekranu, więc samo okno musi być niewidoczne dla przechwytywania (inaczej odbija samo siebie).
   // szkło na żywo czyta obraz ekranu, więc wyspa musi być ukryta przed przechwytywaniem — chyba że wybrano „widać na zrzutach”
   // (wtedy szkło jest przydymione, bez obrazu pulpitu)
-  if (island) island.setContentProtection(S().hideFromCaptures || (S().surface === 'glass' && !S().glassInShots));
+  if (island) island.setContentProtection(S().hideFromCaptures || (S().surface === 'glass' && !S().glassInShots && !viewWin));
 }
 function applyVisibility() {
   if (quitting || !island || island.isDestroyed()) return;
@@ -1549,6 +1550,7 @@ ipcMain.handle('wallpaper-pick', async () => {
 // ---------- PC Deck: telefon jako pilot (moduł z drugiej sesji) ----------
 const { Deck } = require('./lib/deck');
 const deck = new Deck({
+  screen: !IS_MAC,
   dataDir: app.getPath('userData'),
   // zgodnie z API modułu: 6 miejsc (null = puste), indeks = numer miejsca
   getApps: async () => (await launchInfo()).map(a => a && { name: a.name, icon: a.icon }),
@@ -1573,6 +1575,31 @@ const deck = new Deck({
   // „Edytuj” na telefonie zmienia miejsca launchera
   setApp: async (slot, p) => { if (slot < 0 || slot > 5) return; const l = [...S().launchApps]; l[slot] = p || ''; applySettings({ launchApps: l }); },
 });
+// podgląd monitora: ukryte okno (view/) robi klatki tylko, gdy zatwierdzony telefon patrzy. Na ten czas szkło przechodzi
+// w przydymione, a wyspa i pasek przestają być ukryte przed nagrywaniem — inaczej telefon nie pokazałby paska zadań.
+let viewWant = null;
+function viewMode(on) {
+  eco.set({ viewing: on });
+  setTimeout(() => { applyGlassProtection(); if (taskbar) taskbar.push(); }, on ? 250 : 0);
+  send('deck-view', on);
+}
+deck.on('view', m => {
+  if (!m.on) { const w = viewWin; viewWin = null; viewWant = null; if (w && !w.isDestroyed()) w.destroy(); viewMode(false); return; }
+  viewWant = { ...viewWant, ...m };
+  if (viewWin) { if (!viewWin.isDestroyed()) viewWin.webContents.send('view', m); return; }
+  const w = viewWin = new BrowserWindow({ show: false, width: 320, height: 200, webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, backgroundThrottling: false } });
+  w.webContents.on('render-process-gone', () => { if (viewWin === w) deck.endView('off'); });
+  w.loadFile(path.join('view', 'index.html')); viewMode(true);
+});
+const fromView = e => viewWin && !viewWin.isDestroyed() && e.sender === viewWin.webContents;
+ipcMain.on('view-ready', e => { if (fromView(e)) e.sender.send('view', { ...viewWant, force: true }); });
+ipcMain.on('view-frame', (e, b) => { if (fromView(e)) deck.pushFrame(Buffer.from(b.buffer, b.byteOffset, b.byteLength)); });
+ipcMain.on('view-failed', e => { if (fromView(e)) deck.endView('off'); });
+deck.on('screen-request', r => { alertActive = true; applyVisibility(); send('deck-screen', r); });
+deck.on('screen-cancel', () => { alertActive = false; applyVisibility(); send('deck-screen', null); });
+ipcMain.on('deck-screen-answer', (_, { id, how }) => deck.answerScreen(id, how));
+ipcMain.on('deck-screen-stop', () => deck.stopView());
+ipcMain.on('deck-screen-revoke', (_, id) => deck.revokeScreen(id));
 let deckState = null;
 deck.on('state', s => { deckState = s; both('deck', s); });
 deck.on('need-accessibility', () => addNotice({ kind: 'phone', title: L('PC Deck: daj Aurze dostęp', 'PC Deck: give Aura access'), body: L('Ustawienia systemowe → Prywatność i ochrona → Dostępność → włącz Aurę. Bez tego Mac ignoruje ruchy z telefonu.', 'System Settings → Privacy & Security → Accessibility → turn on Aura. Without it the Mac ignores input from the phone.') }));
@@ -1953,7 +1980,7 @@ let taskbar = null;
 function configureDock() {
   if (IS_MAC) return;
   if (!taskbar) {
-    taskbar = new Taskbar({ S, eco: () => eco.on, set: p => applySettings(p), preload: path.join(__dirname, 'preload.js'), storeLogo,
+    taskbar = new Taskbar({ S, eco: () => eco.on, viewing: () => !!viewWin, set: p => applySettings(p), preload: path.join(__dirname, 'preload.js'), storeLogo,
       // pierwotny stan paska Windows: zapisany raz (nie nadpisujemy go stanem, który ustawiła sama Aura)
       getOrig: () => store.data.taskbarOrig, saveOrig: v => { if (!Number.isFinite(store.data.taskbarOrig) && Number.isFinite(v)) { store.data.taskbarOrig = v; store.saveData(); } },
       clearOrig: () => { if ('taskbarOrig' in store.data) { delete store.data.taskbarOrig; store.saveData(); } },

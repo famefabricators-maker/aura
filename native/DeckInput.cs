@@ -28,6 +28,8 @@ public static class WyspaDeckInput {
   }
 
   public static void Move(int dx, int dy) { if (dx != 0 || dy != 0) Send(Mouse(MOVE, dx, dy, 0)); }
+  // miejsce na głównym monitorze, 0–65535 w obu osiach (dotyk w obraz ekranu na telefonie)
+  public static void MoveTo(int x, int y) { Send(Mouse(MOVE | 0x8000, x, y, 0)); }
   public static void Button(string b, bool down) {
     uint f = b == "r" ? (down ? RDOWN : RUP) : b == "m" ? (down ? MDOWN : MUP) : (down ? LDOWN : LUP);
     Send(Mouse(f, 0, 0, 0));

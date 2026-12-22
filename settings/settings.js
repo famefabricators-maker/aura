@@ -155,7 +155,7 @@ function rowEl(r) {
   const row = el('div', 'row'); if (r.key) row.dataset.key = r.key;
   if (r.when && !r.when(S)) row.classList.add('off');
   const lbl = el('div', 'lbl'); lbl.append(el('b', '', r.label)); if (r.desc) lbl.append(el('small', '', r.desc));
-  if (r.key === 'economy' && S.surface === 'glass' && ecoState.on && ecoState.why !== 'always') lbl.append(el('small', 'now', L('Teraz włączony: ', 'On right now: ') + ({ game: L('działa gra ', 'a game is running: ') + ecoState.game.replace(/\.exe$/i, ''), battery: L('komputer na baterii', 'the computer is on battery'), gpu: L('karta graficzna jest zajęta', 'the graphics card is busy') }[ecoState.why] || '') + '.'));
+  if (r.key === 'economy' && S.surface === 'glass' && ecoState.on && ecoState.why !== 'always') lbl.append(el('small', 'now', L('Teraz włączony: ', 'On right now: ') + ({ game: L('działa gra ', 'a game is running: ') + ecoState.game.replace(/\.exe$/i, ''), battery: L('komputer na baterii', 'the computer is on battery'), gpu: L('karta graficzna jest zajęta', 'the graphics card is busy'), phone: L('telefon ogląda ekran', 'a phone is viewing the screen') }[ecoState.why] || '') + '.'));
   row.append(lbl);
   const ctl = el('div', 'ctl'); row.append(ctl);
   if (query && r.label.toLowerCase().includes(query.toLowerCase())) row.classList.add('hit');

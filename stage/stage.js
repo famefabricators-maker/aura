@@ -170,6 +170,27 @@ tr.addEventListener('pointerdown', e => { if (e.button) return; clearTimeout(see
 tr.addEventListener('pointermove', e => { if (drag) at(e); });
 const drop = ok => { if (!drag) return; drag = false; tr.classList.remove('drag'); if (ok) jump(seek); else { seek = null; tick(); } };
 tr.addEventListener('pointerup', () => drop(true)); tr.addEventListener('pointercancel', () => drop(false));
+// głośność komputera: suwak, kółko myszy, strzałki góra/dół; M albo głośnik = wycisz
+let vol = null, volDrag = false, volHold = 0, volSent = 0, volT = 0; const vt = $('#vtrack');
+function drawVol() {
+  const has = !!vol && vol.level != null; $('#vol').style.display = has ? '' : 'none'; if (!has) return;
+  const f = vol.mute ? 0 : vol.level, ico = f < 0.005 ? 'volMute' : 'vol', b = $('#mute');
+  $('#vfill').style.transform = `translateX(${(f - 1) * 100}%)`; $('#vknob').style.left = f * 100 + '%'; $('#vpct').textContent = Math.round(f * 100) + '%';
+  if (b.dataset.i !== ico) { b.dataset.i = ico; b.innerHTML = I.svg(ico); } b.title = vol.mute ? L('Włącz dźwięk', 'Unmute') : L('Wycisz', 'Mute'); b.setAttribute('aria-label', b.title);
+}
+function setVol(v) { // najwyżej ok. 30 zmian na sekundę, ostatnia zawsze dochodzi
+  if (!vol) return; v = Math.max(0, Math.min(1, v)); if (vol.mute && v > 0) W.send('mute', false);
+  vol = { level: v, mute: false }; volHold = Date.now() + 500; drawVol(); wake();
+  clearTimeout(volT); volT = setTimeout(() => { volSent = Date.now(); W.send('volume', vol.level); }, Math.max(0, 33 - (Date.now() - volSent)));
+}
+const toggleMute = () => { if (!vol) return; vol = { ...vol, mute: !vol.mute }; W.send('mute', vol.mute); drawVol(); wake(); };
+W.on('vol', v => { if (volDrag || Date.now() < volHold) return; vol = v; drawVol(); }); // spóźnione odczyty nie cofają suwaka
+const volAt = e => { const r = vt.getBoundingClientRect(); setVol((e.clientX - r.left) / r.width); };
+vt.addEventListener('pointerdown', e => { if (e.button) return; volDrag = true; vt.classList.add('drag'); vt.setPointerCapture(e.pointerId); volAt(e); });
+vt.addEventListener('pointermove', e => { if (volDrag) volAt(e); });
+for (const n of ['pointerup', 'pointercancel']) vt.addEventListener(n, () => { volDrag = false; vt.classList.remove('drag'); });
+$('#mute').onclick = toggleMute;
+addEventListener('wheel', e => { if (vol && e.deltaY) setVol((vol.mute ? 0 : vol.level) - Math.sign(e.deltaY) * Math.min(0.04, Math.abs(e.deltaY) / 2500)); }, { passive: true });
 let lx = -1, ly = -1;
 addEventListener('mousemove', e => { if (Math.abs(e.screenX - lx) + Math.abs(e.screenY - ly) > 3 && lx >= 0) wake(); lx = e.screenX; ly = e.screenY; });
 document.body.classList.add('idle');
@@ -178,6 +199,7 @@ $('#prev').onclick = () => cmd('prev'); $('#nextT').onclick = () => cmd('next');
 $('#close').onclick = () => W.send('stage-toggle');
 addEventListener('keydown', e => {
   if (e.key === 'Escape') W.send('stage-toggle');
+  else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); if (vol) setVol((vol.mute ? 0 : vol.level) + (e.key === 'ArrowUp' ? 0.04 : -0.04)); } else if (e.key === 'm' || e.key === 'M') toggleMute();
   else if (e.shiftKey && /^Arrow(Left|Right)$/.test(e.key)) { const m = st.media; if (m && m.end > 1) jump((pos() + (e.key === 'ArrowRight' ? 5 : -5)) / m.end); }
   else if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); cmd('toggle'); } else if (e.key === 'ArrowRight') cmd('next'); else if (e.key === 'ArrowLeft') cmd('prev');
 });
@@ -189,6 +211,7 @@ W.on('media', setMedia); W.on('thumb', d => setThumb(d)); W.on('lyrics', setLyri
   $('#cover').style.setProperty('--from', (st.origin.y > innerHeight / 2 ? 30 : -30) + 'vh');
   let ok = false; try { ok = initGL(); } catch (e) { console.error(e); }
   if (!ok) { document.body.style.background = '#15161d'; window.paint = () => {}; }
+  vol = s.vol || null; drawVol();
   words = s.words !== false; showWords();
   setMedia(s.media); setLyrics(s.lyrics); await setThumb(s.thumb, true); mixAt = -1e4;
   W.send('stage-ready');

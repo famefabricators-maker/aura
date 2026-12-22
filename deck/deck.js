@@ -53,10 +53,11 @@ function connect() {
   clearTimeout(retry);
   if (!creds) return showPair();
   const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${base}ws?dev=${encodeURIComponent(creds.id)}&key=${encodeURIComponent(creds.key)}`;
-  ws = new WebSocket(url); opened = false;
+  ws = new WebSocket(url); ws.binaryType = 'arraybuffer'; opened = false;
   ws.onopen = () => { opened = true; fails = 0; setConn(true); syncStats(); };
-  ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch { return; } onMsg(m); };
+  ws.onmessage = e => { if (typeof e.data !== 'string') { if (window.onScreenFrame) onScreenFrame(e.data); return; } let m; try { m = JSON.parse(e.data); } catch { return; } onMsg(m); };
   ws.onclose = e => {
+    if (window.screenState) screenState('lost');
     setConn(false);
     if (e.code === 4001) return showPair(L('Ten telefon został usunięty na komputerze. Połącz go ponownie.', 'This phone was removed on the computer. Pair it again.'));
     if (e.code === 4000) { $('#conn').textContent = L('otwarte na innej karcie', 'open in another tab'); return; }
@@ -66,7 +67,7 @@ function connect() {
 }
 function setConn(on) { $('#dot').classList.toggle('on', on); $('#conn').textContent = on ? L('połączono', 'connected') : L('łączę…', 'connecting…'); }
 const send = m => { if (ws && ws.readyState === 1) { ws.send(JSON.stringify(m)); return true; } toast(L('Brak połączenia z komputerem', 'No connection to the computer'), true); return false; };
-document.addEventListener('visibilitychange', () => { if (!document.hidden && creds && (!ws || ws.readyState > 1)) connect(); syncStats(); });
+document.addEventListener('visibilitychange', () => { if (window.screenTab) screenTab(); if (!document.hidden && creds && (!ws || ws.readyState > 1)) connect(); syncStats(); });
 
 function onMsg(m) {
   switch (m.t) {
@@ -76,11 +77,13 @@ function onMsg(m) {
       $('#pcOs').textContent = m.os || '';
       $('#editBtn').style.display = m.editable ? '' : 'none';
       renderSlots(m.apps || []);
+      $('#main').classList.toggle('noscreen', !m.screen); if (!m.screen && tab === 'screen') setTab('pad'); if (window.screenHello) screenHello();
       break;
     case 'apps': hello.apps = m.apps || []; renderSlots(hello.apps); break;
     case 'media': renderMedia(m.m); break;
     case 'stats': renderStats(m); break;
     case 'power': renderPower(m.kind ? m : null); break;
+    case 'screen': if (window.screenState) screenState(m.state); break;
     case 'ack': toast(m.msg, !m.ok); break;
     case 'applist': renderAppList(m); break;
   }
@@ -102,6 +105,7 @@ function setTab(t) {
   $$('#tabs button').forEach(x => x.classList.toggle('on', x.dataset.tab === t));
   $$('.panel').forEach(p => p.classList.toggle('on', p.dataset.panel === t));
   if (t !== 'pad') showType(false);
+  if (window.screenTab) screenTab();
   syncStats();
 }
 $$('#tabs button').forEach(b => b.onclick = () => setTab(b.dataset.tab));

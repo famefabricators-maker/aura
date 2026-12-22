@@ -1,6 +1,7 @@
 # Wyspa - PC Deck: proces wykonujący ruchy myszy i klawisze z telefonu.
 # Czyta ze stdin krótkie polecenia (jedno na linię), np.:
 #   m <dx> <dy>          ruch myszy (względny)
+#   a <x> <y>            kursor w miejsce na glownym monitorze (0-65535)
 #   c <l|r|m>            klik
 #   b <l|r|m> <1|0>      wciśnij / puść przycisk (przeciąganie)
 #   s <dy> <dx>          przewijanie (120 = jeden ząbek)
@@ -35,6 +36,7 @@ while ($true) {
   try {
     switch ($p[0]) {
       'm' { [WyspaDeckInput]::Move([int]$p[1], [int]$p[2]) }
+      'a' { [WyspaDeckInput]::MoveTo([int]$p[1], [int]$p[2]) }
       'c' { [WyspaDeckInput]::Click($p[1]) }
       'b' { [WyspaDeckInput]::Button($p[1], $p[2] -eq '1') }
       's' { [WyspaDeckInput]::Scroll([int]$p[1], [int]$p[2]) }
