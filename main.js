@@ -69,6 +69,9 @@ app.setAppUserModelId('pl.aura.app');
 // macOS: Chromium szyfruje ciasteczka kluczem z pęku kluczy, a bez podpisu Developer ID system pytał o hasło po każdej
 // aktualizacji i Aura stała do odpowiedzi. Atrapa pęku kluczy wyłącza to pytanie.
 if (process.platform === 'darwin') app.commandLine.appendSwitch('use-mock-keychain');
+// Windows 11: obraz ekranu dla szkła idzie do karty graficznej jako tekstura, bez kopiowania klatek przez RAM — ok. 290 MB
+// mniej pamięci i ułamek pracy procesora. Na Windows 10 ten sposób rysuje żółtą ramkę wokół ekranu, więc tam zostaje dawny.
+if (process.platform === 'win32' && Number(os.release().split('.')[2]) >= 22000) app.commandLine.appendSwitch('enable-features', 'WebRtcAllowWgcScreenCapturer,WebRtcAllowWgcUsingTexture');
 if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
 
 const WIN_W = 780, WIN_H = 500;
@@ -133,7 +136,7 @@ const stage = new (require('./lib/stage').Stage)({
   preload: path.join(__dirname, 'preload.js'),
   display: () => screen.getPrimaryDisplay(),
   origin: () => { const b = island && !island.isDestroyed() ? island.getBounds() : { x: 0, y: 0 }, r = rects.c; return { x: b.x + r.x, y: b.y + r.y, w: r.w, h: Math.max(8, r.h) }; },
-  state: () => ({ media: sys.media || null, thumb: sys.thumb || null, lyrics: S().lyrics ? lastLyrics : null }),
+  state: () => ({ media: sys.media || null, thumb: sys.thumb || null, lyrics: S().lyrics ? lastLyrics : null, words: S().lyrics && S().stageLyrics !== false }),
   changed: () => { if (!quitting) applyFullscreen(); },
 });
 function toggleStage() {

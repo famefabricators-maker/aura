@@ -1,5 +1,6 @@
 /* Tryb telewizora. Tło to jeden shader: kropla rośnie z miejsca wyspy, zalewa ekran, a potem powoli faluje w kolorach okładki. */
 const W = window.wyspa, I = window.ICONS, $ = s => document.querySelector(s);
+let drag = false;
 const st = { media: null, thumb: null, lines: null, origin: { x: innerWidth / 2 - 90, y: innerHeight - 50, w: 180, h: 36 } };
 for (const [id, ico, pl, en] of [['prev', 'prev', 'Poprzedni utwór', 'Previous track'], ['nextT', 'next', 'Następny utwór', 'Next track'], ['close', 'x', 'Zamknij (Esc)', 'Close (Esc)']]) { const b = $('#' + id); b.innerHTML = I.svg(ico); b.title = L(pl, en); b.setAttribute('aria-label', L(pl, en)); }
 $('#note').innerHTML = I.svg('music');
@@ -98,7 +99,8 @@ function shut() { if (mode === 'close' || mode === 'gone') return; from = rev; t
 
 // ---------- utwór ----------
 const fmt = s => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
-const pos = () => { const m = st.media; if (!m) return 0; let p = m.pos || 0; if (m.playing && m.upd) p += (Date.now() - m.upd) / 1000; return m.end > 0 ? Math.min(p, m.end) : p; };
+let seek = null, seekHold = 0; // seek: ułamek utworu pod palcem; po puszczeniu trzymany, aż odtwarzacz potwierdzi nowe miejsce
+const pos = () => { const m = st.media; if (!m) return 0; if (seek != null && m.end > 0) return seek * m.end; let p = m.pos || 0; if (m.playing && m.upd) p += (Date.now() - m.upd) / 1000; return m.end > 0 ? Math.min(p, m.end) : p; };
 const FADE = { duration: 420, easing: 'ease' };
 function put(node, text) { // napis przenika, a nie podmienia się skokiem
   if (node.dataset.v === text) return; node.dataset.v = text;
@@ -106,7 +108,8 @@ function put(node, text) { // napis przenika, a nie podmienia się skokiem
   node.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, fill: 'forwards' }).onfinish = e => { node.textContent = node.dataset.v; e.target.cancel(); node.animate([{ opacity: 0 }, { opacity: 1 }], FADE); };
 }
 function setMedia(m) {
-  st.media = m; const has = !!(m && m.has && (m.title || m.artist));
+  if (seek != null && !drag && (!m || !st.media || m.title !== st.media.title || Math.abs((m.pos || 0) - seek * m.end) < 4)) { seek = null; clearTimeout(seekHold); }
+  st.media = m; document.body.classList.toggle('noseek', !(m && m.end > 1)); const has = !!(m && m.has && (m.title || m.artist));
   document.body.classList.toggle('empty', !has); document.body.classList.toggle('paused', !has || !m.playing);
   put($('#title'), has ? m.title || L('Bez tytułu', 'Untitled') : L('Nic teraz nie gra', 'Nothing is playing')); put($('#artist'), has ? m.artist || '' : L('Włącz muzykę, a pojawi się tutaj.', 'Play some music and it will appear here.'));
   const p = $('#play'), ico = has && m.playing ? 'pause' : 'play'; if (p.dataset.i !== ico) { p.dataset.i = ico; p.innerHTML = I.svg(ico); p.title = ico === 'pause' ? L('Pauza', 'Pause') : L('Odtwórz', 'Play'); p.setAttribute('aria-label', p.title); }
@@ -125,26 +128,57 @@ function setThumb(d, now) { // między utworami okładka znika na chwilę — st
     im.src = d;
   });
 }
-function setLyrics(l) { if (l === 'loading') l = null; st.lines = l && l.length && l[0].t != null ? l : null; tick(); }
+// tekst: jedna kolumna wersów jadąca za utworem jak na sprężynie — przy przewijaniu paska płynie, zamiast podmieniać napisy
+let words = true, lineY = [], rollY = null, rollGoal = 0, rollRaf = 0, rollLast = 0;
+const showWords = () => { const b = $('#words'); b.classList.toggle('on', words); b.title = words ? L('Ukryj tekst', 'Hide lyrics') : L('Pokaż tekst', 'Show lyrics'); b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', words); };
+function setLyrics(l) {
+  if (l === 'loading') l = null;
+  st.lines = l && l.length && l[0].t != null ? l : null;
+  if (st.lines) { $('#roll').replaceChildren(...st.lines.map(x => { const p = document.createElement('p'); p.textContent = x.text.trim() || '♪'; return p; })); measure(); }
+  tick();
+}
+function measure() { lineY = [...$('#roll').children].map(p => p.offsetTop + p.offsetHeight / 2); rollY = null; }
+addEventListener('resize', () => { measure(); tick(); }); document.fonts.ready.then(() => { measure(); tick(); });
+function roll(now) {
+  const dt = Math.min(50, now - rollLast); rollLast = now;
+  if (rollY == null) rollY = rollGoal; else rollY += (rollGoal - rollY) * (1 - Math.exp(-dt / (drag ? 90 : 170)));
+  const done = Math.abs(rollGoal - rollY) < 0.3; if (done) rollY = rollGoal;
+  const box = innerHeight * 0.18, step = innerHeight * 0.056;
+  $('#roll').style.transform = `translateY(${(box / 2 - rollY).toFixed(2)}px)`;
+  const ps = $('#roll').children; for (let i = 0; i < ps.length; i++) { const d = Math.abs(lineY[i] - rollY); if (d > box) { if (ps[i].dataset.far !== '1') { ps[i].dataset.far = '1'; ps[i].style.opacity = 0; } continue; } ps[i].dataset.far = ''; const k = Math.max(0, 1 - d / step), e = k * k * (3 - 2 * k); ps[i].style.opacity = (0.3 + 0.7 * e).toFixed(3); ps[i].style.transform = `scale(${(0.86 + 0.14 * e).toFixed(4)})`; }
+  rollRaf = done ? 0 : requestAnimationFrame(roll);
+}
 function tick() {
   const m = st.media; if (!m || !m.has) { $('#lyr').classList.remove('on'); return; }
-  const p = pos(); $('#pos').textContent = fmt(p); $('#end').textContent = m.end > 1 ? '-' + fmt(m.end - p) : ''; $('#fill').style.transform = `translateX(${m.end > 1 ? (p / m.end - 1) * 100 : -100}%)`;
-  const l = st.lines; $('#lyr').classList.toggle('on', !!l); if (!l) return;
+  const p = pos(); $('#pos').textContent = fmt(p); $('#end').textContent = m.end > 1 ? '-' + fmt(m.end - p) : ''; $('#fill').style.transform = `translateX(${m.end > 1 ? (p / m.end - 1) * 100 : -100}%)`; $('#knob').style.left = (m.end > 1 ? p / m.end * 100 : 0) + '%';
+  const l = st.lines; $('#lyr').classList.toggle('on', !!l && words); if (!l || !lineY.length) return;
   let i = -1; while (i + 1 < l.length && l[i + 1].t <= p + 0.3) i++;
-  put($('#now'), i < 0 ? '♪' : l[i].text.trim() || '♪'); put($('#next'), (l[i + 1] && l[i + 1].text.trim()) || '');
+  let y = lineY[Math.max(0, i)];
+  if (drag && i >= 0 && i + 1 < l.length) y += (lineY[i + 1] - y) * Math.max(0, Math.min(1, (p + 0.3 - l[i].t) / Math.max(0.1, l[i + 1].t - l[i].t))); // pod palcem kolumna jedzie ciągle, a nie wers po wersie
+  if (rollY == null || Math.abs(y - rollGoal) > 0.2) { rollGoal = y; if (!rollRaf) { rollLast = performance.now(); rollRaf = requestAnimationFrame(roll); } }
 }
 setInterval(tick, 200);
 
 // ---------- sterowanie ----------
 let idleT = 0;
 const wake = () => { document.body.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => document.body.classList.add('idle'), 2600); };
+// przewijanie: klik albo przeciągnięcie paska
+const tr = $('#track');
+const at = e => { const r = tr.getBoundingClientRect(); seek = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); wake(); tick(); };
+const jump = f => { const m = st.media; if (!m || !(m.end > 1)) return; seek = Math.max(0, Math.min(0.999, f)); W.send('seek', seek * m.end); clearTimeout(seekHold); seekHold = setTimeout(() => { seek = null; tick(); }, 2500); tick(); };
+tr.addEventListener('pointerdown', e => { if (e.button) return; clearTimeout(seekHold); drag = true; tr.classList.add('drag'); tr.setPointerCapture(e.pointerId); at(e); });
+tr.addEventListener('pointermove', e => { if (drag) at(e); });
+const drop = ok => { if (!drag) return; drag = false; tr.classList.remove('drag'); if (ok) jump(seek); else { seek = null; tick(); } };
+tr.addEventListener('pointerup', () => drop(true)); tr.addEventListener('pointercancel', () => drop(false));
 let lx = -1, ly = -1;
 addEventListener('mousemove', e => { if (Math.abs(e.screenX - lx) + Math.abs(e.screenY - ly) > 3 && lx >= 0) wake(); lx = e.screenX; ly = e.screenY; });
 document.body.classList.add('idle');
 const cmd = a => W.send('media', a);
-$('#prev').onclick = () => cmd('prev'); $('#nextT').onclick = () => cmd('next'); $('#play').onclick = () => cmd('toggle'); $('#close').onclick = () => W.send('stage-toggle');
+$('#prev').onclick = () => cmd('prev'); $('#nextT').onclick = () => cmd('next'); $('#play').onclick = () => cmd('toggle'); $('#words').innerHTML = I.svg('lyrics'); $('#words').onclick = () => { words = !words; showWords(); W.invoke('settings-set', words ? { stageLyrics: true, lyrics: true } : { stageLyrics: false }); tick(); };
+$('#close').onclick = () => W.send('stage-toggle');
 addEventListener('keydown', e => {
   if (e.key === 'Escape') W.send('stage-toggle');
+  else if (e.shiftKey && /^Arrow(Left|Right)$/.test(e.key)) { const m = st.media; if (m && m.end > 1) jump((pos() + (e.key === 'ArrowRight' ? 5 : -5)) / m.end); }
   else if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); cmd('toggle'); } else if (e.key === 'ArrowRight') cmd('next'); else if (e.key === 'ArrowLeft') cmd('prev');
 });
 W.on('media', setMedia); W.on('thumb', d => setThumb(d)); W.on('lyrics', setLyrics); W.on('stage', c => { if (c === 'close') shut(); });
@@ -155,6 +189,7 @@ W.on('media', setMedia); W.on('thumb', d => setThumb(d)); W.on('lyrics', setLyri
   $('#cover').style.setProperty('--from', (st.origin.y > innerHeight / 2 ? 30 : -30) + 'vh');
   let ok = false; try { ok = initGL(); } catch (e) { console.error(e); }
   if (!ok) { document.body.style.background = '#15161d'; window.paint = () => {}; }
+  words = s.words !== false; showWords();
   setMedia(s.media); setLyrics(s.lyrics); await setThumb(s.thumb, true); mixAt = -1e4;
   W.send('stage-ready');
   await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));

@@ -12,12 +12,13 @@
   <main id="scene">
     <div class="cover" id="cover"><span class="note" id="note"></span></div>
     <div class="meta"><h1 id="title"></h1><p id="artist"></p></div>
-    <div class="lyr" id="lyr" aria-live="off"><p class="now" id="now"></p><p class="next" id="next"></p></div>
+    <div class="lyr" id="lyr" aria-live="off"><div class="roll" id="roll"></div></div>
   </main>
   <footer id="bar">
-    <span id="pos">0:00</span><div class="track"><i id="fill"></i></div><span id="end"></span>
+    <span id="pos">0:00</span><div class="track" id="track"><div class="rail"><i id="fill"></i></div><b id="knob"></b></div><span id="end"></span>
   </footer>
   <nav id="ctl"><button id="prev"></button><button id="play" class="big"></button><button id="nextT"></button></nav>
+  <button id="words"></button>
   <button id="close"></button>
   <script src="../island/lang.js"></script>
   <script src="../island/icons.js"></script>
