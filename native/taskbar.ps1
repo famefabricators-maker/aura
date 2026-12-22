@@ -57,7 +57,11 @@ $knownFolders = @{ '{7C5A40EF-A0FB-4BFC-874A-C0F2E0B9FA8E}' = ${env:ProgramFiles
   '{F38BF404-1D43-42F2-9305-67DE0B28FC23}' = $env:windir; '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}' = "$env:windir\System32"; '{D65231B0-B2F1-4857-A4CE-A8E7C6EA7D27}' = "$env:windir\SysWOW64" }
 $skipTray = @('explorer.exe', 'electron.exe', 'aura.exe', 'monotificationux.exe')
 function Get-Tray {
-  $run = @{}; foreach ($p in [Diagnostics.Process]::GetProcesses()) { $run[$p.ProcessName.ToLower() + '.exe'] = 1 }
+  $run = @{}; foreach ($p in [Diagnostics.Process]::GetProcesses()) { $run[$p.ProcessName.ToLower() + '.exe'] = 1; $p.Dispose() }
+  # te same programy co ostatnio = te same ikony: rejestr (z obrazkami) czytamy wtedy tylko co ok. 30 s
+  $sig = ($run.Keys | Sort-Object) -join '|'
+  if ($sig -eq $script:traySig -and $tick % 200 -ne 0) { return $null }
+  $script:traySig = $sig
   $out = @{}
   foreach ($k in (Get-ChildItem 'HKCU:\Control Panel\NotifyIconSettings' -ErrorAction SilentlyContinue)) {
     $p = Get-ItemProperty $k.PSPath -ErrorAction SilentlyContinue
@@ -116,7 +120,8 @@ try {
     }
     if ($tick % 20 -eq 0) {  # zasobnik co ~3 s
       try {
-        $tj = ConvertTo-Json -InputObject (Get-Tray) -Compress -Depth 4
+        $tl = Get-Tray
+        $tj = if ($null -eq $tl) { $lastTray } else { ConvertTo-Json -InputObject $tl -Compress -Depth 4 }
         if (-not $tj -or $tj -eq 'null') { $tj = '[]' } elseif (-not $tj.StartsWith('[')) { $tj = "[$tj]" }
         if ($tj -ne $lastTray) { $lastTray = $tj; [Console]::Out.WriteLine('{"t":"tray","list":' + $tj + '}'); [Console]::Out.Flush() }
       } catch {}

@@ -138,8 +138,9 @@ function gLookNow() {
   return { k, surf, glass: !!surf.glass };
 }
 function applyLook() {
+  sleepCap(!!S.fullscreen);
   const { k, surf, glass } = gLookNow();
-  const key = JSON.stringify([k.surface, glass, k.shots]);
+  const key = JSON.stringify([k.surface, glass, k.shots, glass && gWidth()]);
   const root = document.documentElement.style;
   const light = !glass && !!surf.light;
   root.setProperty('--bg', glass ? 'transparent' : surf.base);
@@ -150,17 +151,29 @@ function applyLook() {
   document.body.classList.toggle('glass', glass);
   if (key !== gLook) {
     gLook = key;
-    if (glass && !k.shots) startCap(); else stopCap();
+    if (glass && !k.shots) { gFps = 0; startCap(); } else stopCap();
   }
   if (glass) { if (glOk === null) { try { glOk = WyspaGL.init(cv); } catch { glOk = false; } } tuneFps(); drawSoon(450); }
 }
+// szerokość obrazu jak w wyspie (capWidth): małe rozmycie potrzebuje ostrego obrazu, duże nie
+const gWidth = () => { const b = (S.look && S.look.blur != null ? S.look.blur : 0.5) * 100; return b < 12 ? 1920 : b < 35 ? 1280 : 960; };
+// gra albo film na pełnym ekranie: po 10 s przechwytywanie staje całkiem (1 kl/s nie zmniejszało pracy — ekran i tak
+// był kopiowany 30 razy na sekundę); po wyjściu z pełnego ekranu rusza od nowa
+let gAsleep = false, gSleepT = 0;
+function sleepCap(on) {
+  if (on) { if (!gSleepT && !gAsleep) gSleepT = setTimeout(() => { gSleepT = 0; gAsleep = true; stopCap(); }, 10000); return; }
+  clearTimeout(gSleepT); gSleepT = 0;
+  if (gAsleep) { gAsleep = false; gLook = ''; }
+}
+let gStarting = false;
 async function startCap() {
-  if (gStream) return;
+  if (gStream || gStarting || gAsleep) return;
+  gStarting = true;
   try {
     // start zawsze z 30 kl/s (sufit max: 30 na stałe), potem tuneFps schodzi do 1, gdy pasek schowany — wcześniej 15 kl/s
     // i najechanie myszą (powiększanie ikon, zamalowywanie kursora w obrazie) dawało przycinające się tło pod szkłem
     gFps = 30;
-    gStream = await navigator.mediaDevices.getDisplayMedia({ video: { width: { max: 960 }, frameRate: { ideal: 30, max: 30 } }, audio: false });
+    gStream = await navigator.mediaDevices.getDisplayMedia({ video: { width: { max: gWidth() }, resizeMode: 'crop-and-scale', frameRate: { ideal: 30, max: 30 } }, audio: false });
     tuneFps();
     if (!gLookNow().glass) return stopCap();
     gVideo = document.createElement('video'); gVideo.muted = true; gVideo.playsInline = true;
@@ -173,7 +186,9 @@ async function startCap() {
       gVideo.requestVideoFrameCallback(onFrame);
     };
     gVideo.requestVideoFrameCallback(onFrame);
-  } catch { gStream = null; gLook = ''; setTimeout(applyLook, 3000); } // np. zaraz po starcie Aury, zanim przechwytywanie jest gotowe — ponów
+  } catch { stopCap(); gLook = ''; setTimeout(applyLook, 3000); } // np. zaraz po starcie Aury, zanim przechwytywanie jest gotowe — ponów
+  finally { gStarting = false; }
+  if (gAsleep) stopCap(); // gra ruszyła w trakcie pobierania obrazu
 }
 function stopCap() {
   if (gStream) gStream.getTracks().forEach(t => t.stop());
@@ -184,7 +199,7 @@ function stopCap() {
 let gTuneT = 0, gWasHidden = false;
 function tuneFps() {
   const vt = gStream && gStream.getVideoTracks()[0]; if (!vt) return;
-  const apply = () => { const w = S.hidden ? 1 : 30; if (w !== gFps) { gFps = w; vt.applyConstraints({ width: { max: 960 }, frameRate: { ideal: w, max: 30 } }).catch(() => {}); } };
+  const apply = () => { const w = S.hidden ? 1 : 30; if (w !== gFps) { gFps = w; vt.applyConstraints({ width: { max: gWidth() }, resizeMode: 'crop-and-scale', frameRate: { ideal: w, max: 30 } }).catch(() => {}); } };
   const want = S.hidden ? 1 : 30;
   if (want >= gFps) { clearTimeout(gTuneT); gTuneT = 0; if (want > gFps) apply(); }
   else if (!gTuneT) gTuneT = setTimeout(() => { gTuneT = 0; apply(); }, 3000); // render co chwilę nie przesuwa terminu

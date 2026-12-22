@@ -44,9 +44,25 @@ function afterGpuCrash() {
   clearTimeout(gpuFixT);
   gpuFixT = setTimeout(() => {
     try { if (taskbar) { taskbar.wokeAt = 0; taskbar.wake('awarii GPU'); } } catch {}
-    try { if (island && !island.isDestroyed()) { island.webContents.once('did-finish-load', () => setTimeout(() => { lyricsKey = ''; onTrack(sys.media); }, 1500)); island.webContents.reload(); } } catch {}
+    try { reloadIsland(); } catch {}
   }, 2000);
 }
+function reloadIsland() {
+  if (!island || island.isDestroyed()) return;
+  islandFrom = Date.now();
+  island.webContents.once('did-finish-load', () => setTimeout(() => { lyricsKey = ''; onTrack(sys.media); send('game', gameOn); if (islandAsleep) send('asleep', true); }, 1500));
+  island.webContents.reload();
+}
+// Po kilku dniach pracy Chromium potrafił zużywać 3 ms na klatkę zamiast 0,03 (sprzątanie po klatkach) i wyspa się cięła.
+// Raz na 12 h, gdy przez 5 min nikt nie rusza komputera, a wyspa nic nie robi — odświeżamy jej okno.
+let islandFrom = Date.now();
+setInterval(async () => {
+  try {
+    if (Date.now() - islandFrom < 12 * 3600e3 || open || alertActive || gameOn || !island || island.isDestroyed() || powerMonitor.getSystemIdleTime() < 300) return;
+    const free = await island.webContents.executeJavaScript('!st.open && !st.alert && !recorder && !camStream && !F.running && !timers.length && !lsSending');
+    if (free === true && !open) reloadIsland();
+  } catch (e) { logError('odświeżenie wyspy', e); }
+}, 60e3).unref?.();
 
 app.setAppUserModelId('pl.aura.app');
 // macOS: Chromium szyfruje ciasteczka kluczem z pęku kluczy, a bez podpisu Developer ID system pytał o hasło po każdej
@@ -180,7 +196,9 @@ function applyVisibility() {
   if (!show && island.isVisible()) island.hide();
   updateTray();
   configureWinKeys();
+  if (show === islandAsleep) { islandAsleep = !show; send('asleep', islandAsleep); } // ukryta wyspa nie przechwytuje ekranu
 }
+let islandAsleep = false;
 // Windows: klawisze głośności przejmuje Aura — sama zmienia poziom i pokazuje pasek na wyspie, okienko Windows się nie pojawia.
 // Tylko gdy wyspa jest widoczna (schowana pod grą/filmem albo z zasobnika: klawisze wracają do Windows, żeby było jakiekolwiek okienko).
 function configureWinKeys() {
@@ -1772,11 +1790,15 @@ ipcMain.handle('notes', () => ({ notes: store.data.notes, todos: store.data.todo
 ipcMain.on('notes-set', (_, d) => { if (typeof d.notes === 'string') store.data.notes = d.notes.slice(0, 5000); if (Array.isArray(d.todos)) store.data.todos = d.todos.slice(0, 50); store.saveData(); });
 
 // ---------- stan początkowy dla okna wyspy ----------
-ipcMain.handle('init', async () => ({
+ipcMain.handle('init', async () => {
+  // okładka potrafi przyjść między tą odpowiedzią a wczytaniem karty muzyki i ginęła (wyspa zostawała z nutką) — ponawiamy
+  setTimeout(() => { if (sys.thumb) send('thumb', sys.thumb); }, 2000);
+  return {
   settings: S(), screen: screenInfo(), files: await filesOut(), clips: clipsOut(), notices: store.data.notices || [],
   reminders: remindersOut(), agents: agentsOut(), sys: { vol: sys.vol, mic: sys.mic, inuse: sys.inuse, media: sys.media, thumb: sys.thumb, bright: sys.bright, covered: !!sys.covered, capture: sys.capture || [], captureSince: sys.captureSince || {}, devbat: sys.devbat || [] },
   hotkeyErrors, winAccent: winAccent(),
-}));
+  };
+});
 function winAccent() { try { const c = systemPreferences.getAccentColor(); return c ? '#' + c.slice(0, 6) : null; } catch { return null; } }
 ipcMain.handle('win-accent', () => winAccent());
 ipcMain.on('rects', (_, r) => {

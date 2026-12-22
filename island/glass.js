@@ -301,7 +301,15 @@ window.WyspaGL = (() => {
     gl.uniform1f(loc.u_light, st.light ? 1 : 0);
     const b2 = st.b2 || [0, 0, 0, 0]; gl.uniform4f(loc.u_b2, b2[0], b2[1], b2[2], b2[3]);
     gl.uniform1f(loc.u_flip, st.flip ? 1 : 0); gl.uniform1f(loc.u_soft, st.soft ? 1 : 0); gl.uniform1f(loc.u_band, st.band || 0); gl.uniform1f(loc.u_bandk, st.bandk == null ? 1 : st.bandk); // Mac: słabsza poświata (przy pasku menu wyglądała jak obwódka)
+    // liczymy tylko prostokąt wyspy z zapasem na cień i „uszy” — wcześniej shader szedł po całym oknie
+    // (pasek zadań: pas na całą szerokość ekranu), choć poza kształtem i tak wychodziła przezroczystość
+    const M = 64; let x0 = st.x, y0 = st.y, x1 = st.x + Math.max(1, st.w), y1 = st.y + Math.max(1, st.h);
+    if (b2[2] > 0.5) { x0 = Math.min(x0, b2[0]); y0 = Math.min(y0, b2[1]); x1 = Math.max(x1, b2[0] + b2[2]); y1 = Math.max(y1, b2[1] + b2[3]); }
+    const H = canvas.height / dpr, lo = st.flip ? y0 : H - y1, hi = st.flip ? y1 : H - y0; // WebGL liczy od dołu
+    gl.enable(gl.SCISSOR_TEST);
+    gl.scissor(Math.floor((x0 - M) * dpr), Math.floor((lo - M) * dpr), Math.ceil((x1 - x0 + 2 * M) * dpr), Math.ceil((hi - lo + 2 * M) * dpr));
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.disable(gl.SCISSOR_TEST);
   }
   return { init, draw, setVideo, uploadFrame, get ok() { return !!gl; } };
 })();

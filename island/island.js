@@ -433,6 +433,15 @@ function restartCapture() {
 // wybudzenie: obraz i dźwięk potrafią zostać „żywe”, ale zamrożone — zawsze bierzemy świeży strumień
 // (ensureCapture sam pomija przypadki bez przechwytywania: podgląd, Mac bez „Prawdziwego szkła”)
 W.on('wake', () => { capRetry = 0; restartCapture(); });
+// wyspa ukryta (gra na pełnym ekranie, schowana z zasobnika): po 10 s przechwytywanie staje całkiem. Samo zejście do 2 kl/s
+// nic nie dawało — Chromium i tak kopiował cały ekran 30 razy na sekundę. Po powrocie strumień rusza od nowa.
+let capAsleep = false, capSleepT = 0;
+W.on('asleep', on => {
+  if (PREVIEW) return;
+  clearTimeout(capSleepT);
+  if (on) capSleepT = setTimeout(() => { capAsleep = true; restartCapture(); }, 10000);
+  else if (capAsleep) { capAsleep = false; capRetry = 0; restartCapture(); }
+});
 // szerokość obrazu ekranu: 1280 px wystarcza do rozmycia; przy prawie przezroczystym szkle 1920 (bez mydła)
 // mocne rozmycie nie potrzebuje ostrego obrazu: mniejszy obraz = mniej pamięci i pracy (domyślne 50% → 960 px)
 const capWidth = () => { const b = st.S.glassBlur ?? 50; return Math.min((st.screen && st.screen.w) || 1920, b < 12 ? 1920 : b < 35 ? 1280 : 960); };
@@ -442,7 +451,7 @@ const lowCap = () => !animating && !st.open && (st.mode === 'hidden' || st.mode 
 const capFps = () => lowCap() ? 2 : 30;
 // fps: przy tworzeniu strumienia zawsze maksimum — Chromium trzyma liczbę klatek z chwili startu przechwytywania
 // i applyConstraints potrafi ją potem tylko zmniejszyć (start przy zwiniętej wyspie = na zawsze 15 kl/s, nawet przy otwartej)
-function capConstraints(fps = capFps()) { return { width: { max: capWidth() }, frameRate: { ideal: fps, max: 30 } }; }
+function capConstraints(fps = capFps()) { return { width: { max: capWidth() }, resizeMode: 'crop-and-scale', frameRate: { ideal: fps, max: 30 } }; }
 // dopasowanie w locie (bez nowego strumienia), tylko gdy coś się zmieniło
 // więcej klatek od razu (otwieranie wyspy bez przycięć), mniej — dopiero po 1,5 s spokoju (okno przesuwane nad wyspą
 // przełączało stan zasłonięcia kilka razy na sekundę, a każda zmiana przestawia przechwytywanie)
@@ -468,6 +477,7 @@ function previewScreen(s) {
 }
 if (PREVIEW) addEventListener('resize', () => { if (st.screen) { st.screen = previewScreen(st.screen); update(); } });
 async function ensureCapture() {
+  if (capAsleep) return;
   if (PREVIEW) return; // podgląd nie pobiera obrazu ekranu (szkło przydymione)
   // „Widać wyspę na zrzutach”: szkło bez obrazu pulpitu (przydymione) — wyspa nie jest ukryta przed przechwytywaniem,
   // więc obraz na żywo pokazywałby samą wyspę (odbicie w odbiciu)
