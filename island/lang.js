@@ -56,7 +56,7 @@
     'Zapisz klip': 'Save clip', 'Nagrywanie': 'Recording', 'Od początku': 'From the start', 'Od tego slajdu': 'From this slide', 'Wskaźnik': 'Pointer',
     'Czarny ekran': 'Black screen', 'Biały ekran': 'White screen', 'Zakończ': 'End', 'Pełny ekran': 'Full screen', 'Kopiuj': 'Copy', 'Wklej': 'Paste',
     'Cofnij': 'Undo', 'Zablokuj': 'Lock', 'od razu': 'right away', 'Uśpij': 'Sleep', 'po potwierdzeniu': 'after confirming', 'Uruchom ponownie': 'Restart',
-    'Ekran': 'Screen', 'Pokaż ekran komputera': 'Show the computer screen',
+    'Kursor': 'Cursor', 'Dotyk': 'Touch', 'Pomniejsz': 'Zoom out', 'Powiększ': 'Zoom in', 'Ekran': 'Screen', 'Pokaż ekran komputera': 'Show the computer screen',
     'za 30 s': 'in 30 s', 'Teraz': 'Now', 'Gładzik': 'Touchpad', 'Tryby': 'Modes', 'Miejsce 1': 'Slot 1', 'Wczytuję aplikacje z komputera…': 'Loading apps from the computer…',
     'Uruchomić ponownie?': 'Restart?',
     // tapeta i Web

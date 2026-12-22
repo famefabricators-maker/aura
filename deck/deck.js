@@ -83,6 +83,7 @@ function onMsg(m) {
     case 'media': renderMedia(m.m); break;
     case 'stats': renderStats(m); break;
     case 'power': renderPower(m.kind ? m : null); break;
+    case 'cur': if (window.screenCursor) screenCursor(m.x, m.y); break;
     case 'screen': if (window.screenState) screenState(m.state); break;
     case 'ack': toast(m.msg, !m.ok); break;
     case 'applist': renderAppList(m); break;

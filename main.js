@@ -1577,8 +1577,13 @@ const deck = new Deck({
 });
 // podgląd monitora: ukryte okno (view/) robi klatki tylko, gdy zatwierdzony telefon patrzy. Na ten czas szkło przechodzi
 // w przydymione, a wyspa i pasek przestają być ukryte przed nagrywaniem — inaczej telefon nie pokazałby paska zadań.
-let viewWant = null;
+let viewWant = null, viewCurT = 0, viewCur = '';
 function viewMode(on) {
+  clearInterval(viewCurT); viewCur = '';
+  if (on) viewCurT = setInterval(() => {
+    const p = screen.getCursorScreenPoint(), b = screen.getPrimaryDisplay().bounds, k = p.x + ',' + p.y; if (k === viewCur) return; viewCur = k;
+    deck.pushCursor(Math.max(0, Math.min(1, (p.x - b.x) / b.width)), Math.max(0, Math.min(1, (p.y - b.y) / b.height)));
+  }, 100);
   eco.set({ viewing: on });
   setTimeout(() => { applyGlassProtection(); if (taskbar) taskbar.push(); }, on ? 250 : 0);
   send('deck-view', on);
