@@ -44,6 +44,7 @@ const PAGES = [
     { h: L('Tekst i muzyka', 'Text and music') },
     seg('font', L('Czcionka', 'Font'), L('Cyfry zawsze mają osobną czcionkę o stałej szerokości.', 'Digits always use a separate fixed-width font.'), T.FONTS.map(f => [f.id, f.name])),
     seg('visualizer', L('Wizualizator', 'Visualiser'), L('Reaguje na prawdziwy dźwięk komputera.', 'Reacts to the real sound of your computer.'), [['pixels', L('Piksele', 'Pixels')], ['bars', L('Paski', 'Bars')]]),
+    seg('stageIdle', L('Tryb telewizora przy bezczynności', 'TV mode when idle'), L('Gdy gra muzyka, a mysz i klawiatura są nieruszane tyle minut, wyspa sama rozlewa muzykę na cały ekran. Ruch myszy albo klawisz ją chowa. Nie włącza się przy grze, filmie ani muzyce z przeglądarki.', 'When music is playing and the mouse and keyboard are untouched for this many minutes, the island spreads the music over the whole screen. Moving the mouse or pressing a key hides it. It stays off during games, films and music from a browser.'), [[0, L('Nigdy', 'Never')], [3, '3 min'], [5, '5 min'], [10, '10 min'], [15, '15 min']]),
     seg('musicBackground', L('Tło karty muzyki', 'Music card background'), L('Kolory albumu to rozmyta okładka za treścią.', 'Album colours are the blurred cover behind the content.'), [['album', L('Kolory albumu', 'Album colours')], ['solid', L('Jednolite', 'Solid')]]),
     seg('progressBar', L('Pasek postępu', 'Progress bar'), '', [['wave', L('Fala', 'Wave')], ['pixels', L('Piksele', 'Pixels')], ['comet', L('Kometa', 'Comet')], ['line', L('Prosty', 'Simple')]]),
   ] },

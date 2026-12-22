@@ -144,6 +144,24 @@ function toggleStage() {
   if (!stage.on && open) { open = false; pin = false; send('open', false); } // karta się zwija, a woda wypływa z wyspy
   stage.toggle();
 }
+// bezczynny komputer + muzyka: tryb telewizora otwiera się sam, a ruch myszy albo klawisz go zamyka
+const stageIdle = new (require('./lib/stage-idle').StageIdle)();
+let stageIdleT = 0;
+function stageIdleTick() {
+  let wait = 2000;
+  try {
+    if (quitting) return;
+    if (stage.on || S().stageIdle > 0) {
+      const idle = powerMonitor.getSystemIdleTime(), p = screen.getCursorScreenPoint(), m = sys.media;
+      const act = stageIdle.tick({ minutes: Number(S().stageIdle) || 0, idle, on: stage.on, cursor: p.x + ',' + p.y, playing: !!(m && m.has && m.playing), app: m && m.app,
+        blocked: fsOn || userHidden || open || searching || alertActive || !!viewWin || !!(sys.inuse.cam && sys.inuse.cam.length) || (!stage.on && idle >= 180 && powerMonitor.getSystemIdleState(1) === 'locked') });
+      if (act === 'open') stage.open(); else if (act === 'close') stage.close();
+      if (stageIdle.auto && stage.on) wait = 150;
+    }
+  } catch (e) { logError('tryb telewizora przy bezczynności', e); }
+  stageIdleT = setTimeout(stageIdleTick, wait);
+}
+app.whenReady().then(() => { stageIdleT = setTimeout(stageIdleTick, 15000); });
 ipcMain.on('stage-toggle', toggleStage);
 ipcMain.on('stage-ready', () => stage.ready());
 ipcMain.on('stage-covered', (_, v) => stage.setCovered(v));
