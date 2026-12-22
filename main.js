@@ -575,7 +575,12 @@ ipcMain.handle('search-icon', async (_, id) => {
   if (!finder.known(id)) return null;
   try {
     if (id.startsWith(finder.APPS_FOLDER)) { const f = await storeLogo(...id.slice(finder.APPS_FOLDER.length).split('!')); const i = f && nativeImage.createFromPath(f); return i && !i.isEmpty() ? i.resize({ width: 48, height: 48, quality: 'best' }).toDataURL() : null; }
-    const i = await launchIcon(id); return i.isEmpty() ? null : i.toDataURL();
+    let i = await launchIcon(id);
+    if (i.fallback && process.platform === 'win32') { // ogólna ikona skrótu → ikona programu, na który wskazuje
+      const t = shell.readShortcutLink(id).target.replace(/%([^%]+)%/g, (m, v) => process.env[v] || m);
+      if (/\.(exe|ico)$/i.test(t) && fs.existsSync(t)) i = await fileIcon(t);
+    }
+    return i.isEmpty() ? null : i.toDataURL();
   } catch { return null; }
 });
 ipcMain.on('search-run', (_, id) => {

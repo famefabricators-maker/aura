@@ -92,7 +92,7 @@ function render() {
     main.append(b);
     if (advOpen) put(advanced);
   }
-  if (goKey) { const r = main.querySelector(`[data-key="${CSS.escape(goKey)}"]`); if (r) { r.classList.add('hit'); if (goScroll) { goScroll = false; requestAnimationFrame(() => r.isConnected && r.scrollIntoView({ block: 'center' })); } } }
+  if (goKey) { const r = main.querySelector(`[data-key="${CSS.escape(goKey)}"]`); if (r) { r.classList.add('hit'); if (goScroll) { goScroll = false; requestAnimationFrame(() => { const pv = main.querySelector('.pv'); main.scrollTop += r.getBoundingClientRect().top - main.getBoundingClientRect().top - (pv ? pv.offsetHeight : 0) - 60; }); /* podgląd jest przyklejony u góry */ } } }
 }
 // „strona@opcja” (np. z szukania na wyspie): otwórz stronę i pokaż tę opcję, także gdy jest w „Zaawansowanych”
 let advOpen = false, goKey = '', goScroll = false, ecoState = {};

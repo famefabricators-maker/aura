@@ -72,7 +72,7 @@
     if (PREVIEW) return;
     if (!open) { on = false; if (st.tab === 'search') setTab(back); box.blur(); return; }
     back = st.tab === 'search' ? 'music' : st.tab;
-    on = true; box.value = ''; setTab('search'); loadPrefs(); draw(); box.focus();
+    on = true; box.value = ''; setTab('search'); loadPrefs(); draw(); box.focus({ preventScroll: true });
     W.invoke('search-apps').then(l => { apps = l || []; draw(); }).catch(() => {});
   });
   let back = 'music';
