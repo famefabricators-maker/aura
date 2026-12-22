@@ -17,6 +17,10 @@ on:
         description: 'Tylko krok 4 (pobrany .dmg), bez budowania z kodu'
         type: boolean
         default: false
+      tylko_nowosci:
+        description: 'Tylko budowanie i krok 10 (świeży profil)'
+        type: boolean
+        default: false
 
 jobs:
   test:
@@ -44,7 +48,7 @@ jobs:
           { echo "--- pamięć (sysctl, vm_stat, top):"; sysctl hw.memsize; vm_stat; top -l 1 -s 0 | grep PhysMem; } | tee "$OUT/pamiec.txt" || true
 
       - name: 1) Z kodu, symulowany notch — zrzuty
-        if: ${{ !inputs.tylko_dmg }}
+        if: ${{ !inputs.tylko_dmg && !inputs.tylko_nowosci }}
         run: |
           mkdir -p "$OUT/1-z-kodu"
           WYSPA_SHOT="$OUT/1-z-kodu" WYSPA_VIZ=1 WYSPA_FAKE_NOTCH=1 npx electron . > "$OUT/1-z-kodu/wyjscie.txt" 2>&1 &
@@ -59,7 +63,7 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
 
       - name: 2) Aura.app, symulowany notch — zrzuty
-        if: ${{ !inputs.tylko_dmg }}
+        if: ${{ !inputs.tylko_dmg && !inputs.tylko_nowosci }}
         run: |
           pkill -f "Electron.app" || true; pkill -f "Aura.app" || true; sleep 2  # poprzednia kopia nie może blokować nowej
           mkdir -p "$OUT/2-aplikacja"
@@ -70,7 +74,7 @@ jobs:
           ls -la "$OUT/2-aplikacja"
 
       - name: 3) Aura.app, zwykłe uruchomienie na 25 s
-        if: ${{ !inputs.tylko_dmg }}
+        if: ${{ !inputs.tylko_dmg && !inputs.tylko_nowosci }}
         run: |
           pkill -f "Electron.app" || true; pkill -f "Aura.app" || true; sleep 2  # poprzednia kopia nie może blokować nowej
           mkdir -p "$OUT/3-zwykle"
@@ -88,7 +92,7 @@ jobs:
           kill $PID 2>/dev/null || true; sleep 2
 
       - name: 5) Wyspa na dole ekranu + pomocnik PC Deck
-        if: ${{ !inputs.tylko_dmg }}
+        if: ${{ !inputs.tylko_dmg && !inputs.tylko_nowosci }}
         run: |
           pkill -f "Electron.app" || true; pkill -f "Aura.app" || true; sleep 2
           mkdir -p "$OUT/5-dol-deck"
@@ -102,7 +106,7 @@ jobs:
           ls -la "$OUT/5-dol-deck"
 
       - name: 6) Aktualizacja na Macu — pobranie, podmiana Aura.app i ponowne uruchomienie
-        if: ${{ !inputs.tylko_dmg }}
+        if: ${{ !inputs.tylko_dmg && !inputs.tylko_nowosci }}
         run: |
           pkill -f "Electron.app" || true; pkill -f "Aura.app" || true; sleep 2
           mkdir -p "$OUT/6-aktualizacja"; cd "$OUT/6-aktualizacja"
@@ -120,7 +124,7 @@ jobs:
           cd "$GITHUB_WORKSPACE"
 
       - name: 7) Prawdziwe szkło na Macu (kolorowa plansza za wyspą)
-        if: ${{ !inputs.tylko_dmg }}
+        if: ${{ !inputs.tylko_dmg && !inputs.tylko_nowosci }}
         run: |
           pkill -f "Electron.app" || true; pkill -f "Aura.app" || true; sleep 2
           mkdir -p "$OUT/7-szklo"
@@ -133,7 +137,7 @@ jobs:
           ls -la "$OUT/7-szklo"
 
       - name: 8) AirDrop — menu „Udostępnij” z półki
-        if: ${{ !inputs.tylko_dmg }}
+        if: ${{ !inputs.tylko_dmg && !inputs.tylko_nowosci }}
         run: |
           pkill -f "Electron.app" || true; pkill -f "Aura.app" || true; sleep 2
           mkdir -p "$OUT/8-airdrop"
@@ -153,7 +157,7 @@ jobs:
           cat "$OUT/8-airdrop/pomocnik.txt"; system_profiler SPBluetoothDataType 2>/dev/null | head -5 || true
 
       - name: 9) Przeciąganie pliku na AirDrop / Półkę, Mission Control, klawisze głośności
-        if: ${{ !inputs.tylko_dmg }}
+        if: ${{ !inputs.tylko_dmg && !inputs.tylko_nowosci }}
         run: |
           pkill -f "Electron.app" || true; pkill -f "Aura.app" || true; sleep 2
           mkdir -p "$OUT/9-mac"
