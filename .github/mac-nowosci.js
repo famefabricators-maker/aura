@@ -11,7 +11,9 @@
   const calc = await find('calc'), dark = await find(LANG === 'en' ? 'accent' : 'akcent');
   ok('szuka programu', /Calculator/i.test(calc), calc); ok('szuka ustawienia', /(accent|akcent)/i.test(dark), dark);
   const ic = await Promise.all(apps.slice(0, 40).map(a => W.invoke('search-icon', a.id)));
-  ok('ikony programów', ic.every(x => /^data:image\/png/.test(x || '')) && new Set(ic).size > ic.length * 0.8, ic.filter(Boolean).length + '/' + ic.length + ', różnych ' + new Set(ic).size);
+  const same = {}; ic.forEach((x, i) => (same[x] ||= []).push(apps[i].name)); // te same ikony mogą mieć tylko różne wersje jednego programu (Xcode_26.1, Xcode_26.2…)
+  const dup = Object.values(same).filter(l => l.length > 1), base = n => n.replace(/[_ ]?v?\d.*$/, '');
+  ok('ikony programów', ic.every(x => /^data:image\/png/.test(x || '')) && dup.every(l => new Set(l.map(base)).size === 1), ic.filter(Boolean).length + '/' + ic.length + ', powtórki: ' + (dup.map(l => l.join(' = ')).join('; ') || 'brak'));
   document.querySelector('#sText').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await z(900);
   ok('Esc zamyka', !st.open && st.tab !== 'search', st.mode + ' ' + st.tab);
   await W.invoke('settings-set', { surface: 'glass', economy: 'on' }); await z(500);
