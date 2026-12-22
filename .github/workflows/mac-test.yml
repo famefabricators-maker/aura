@@ -204,6 +204,12 @@ jobs:
           PID=$!; sleep 9; screencapture -x "$OUT/10-nowosci/powitanie.png" || true
           node .github/mac-cdp.js 9335 island/index.html "$(cat .github/mac-nowosci.js)" | perl -pe 's/\\n/\n/g' | tee "$OUT/10-nowosci/wynik.txt"
           screencapture -x "$OUT/10-nowosci/szukanie.png" || true
+          # stan szukania po zakończeniu animacji: zrzut i to, co wyspa sama o sobie wie
+          S='({mode:st.mode,tab:st.tab,open:st.open,fokus:document.hasFocus(),isl:document.querySelector("#isl").getBoundingClientRect().toJSON(),wiersze:document.querySelectorAll("#sList .row").length,widoczne:getComputedStyle(document.querySelector("#sText").closest("section")).opacity})'
+          node .github/mac-cdp.js 9335 island/index.html "$S" | tee "$OUT/10-nowosci/szukanie-stan.txt" || true
+          node .github/mac-cdp.js 9335 island/index.html "(async()=>{const z=t=>new Promise(r=>setTimeout(r,t));if(st.tab!=='search'||!st.open)W.send('search-open');await z(2500);const b=document.querySelector('#sText');b.value='s';b.dispatchEvent(new Event('input'));await z(1500);return 'gotowe'})()" || true
+          screencapture -x "$OUT/10-nowosci/szukanie-2.png" || true
+          node .github/mac-cdp.js 9335 island/index.html "$S" | tee -a "$OUT/10-nowosci/szukanie-stan.txt" || true
           node .github/mac-cdp.js 9335 settings/index.html "({ dodatki: !!document.querySelector('.nav-h'), err: window.__err || null })" | tee "$OUT/10-nowosci/ustawienia.txt" || true
           cp "$HOME/Downloads/"Aura-zgloszenie-*.txt "$OUT/10-nowosci/" || true
           kill $PID 2>/dev/null || true; sleep 1
