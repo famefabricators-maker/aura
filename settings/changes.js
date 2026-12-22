@@ -2,6 +2,21 @@
    Nowa wersja = nowy wpis NA GÓRZE, po polsku i po angielsku. */
 window.AURA_CHANGES = [
   {
+    v: '2.2.26', date: '2026-12-22',
+    pl: ['Tryb oszczędny: gdy działa gra (także w oknie albo w tle), komputer jest na baterii lub karta graficzna jest zajęta, szkło robi się przydymione i Aura przestaje kopiować obraz ekranu. Szkło wraca samo. Ustawienia → Wygląd → „Tryb oszczędny”.',
+      'Szukanie na wyspie: Ctrl+Alt+G albo lupa. Programy, karty, pliki z półki, tekst ze schowka i ustawienia w jednym miejscu.',
+      'Lżejsza Aura: pod grą i filmem na pełnym ekranie obraz ekranu nie jest już pobierany, a wyspa nie zwalnia po kilku dniach działania.',
+      'Ustawienia są krótsze: rzadziej używane opcje znajdziesz pod „Zaawansowane” na dole strony, a dodatki w osobnej grupie.',
+      '„Zgłoś problem” (Ustawienia → Informacje): jeden plik z wersją, zużyciem i dziennikiem błędów, bez danych osobistych. Wysyłasz go sam.',
+      'Nowe instalacje zaczynają od pięciu kart i wybierają resztę w powitaniu. Twoje karty zostają bez zmian.'],
+    en: ['Power saver: while a game is running (also in a window or in the background), on battery or when the graphics card is busy, the glass turns smoky and Aura stops copying the screen. The glass comes back by itself. Settings → Look → “Power saver”.',
+      'Search on the island: Ctrl+Alt+G or the magnifier. Apps, cards, shelf files, clipboard text and settings in one place.',
+      'A lighter Aura: the screen is no longer captured under full-screen games and videos, and the island no longer slows down after a few days of running.',
+      'Shorter settings: less used options are under “Advanced” at the bottom of the page, and extras have their own group.',
+      '“Report a problem” (Settings → About): one file with the version, usage and error log, without personal data. You send it yourself.',
+      'New installations start with five cards and choose the rest in the introduction. Your cards stay as they are.'],
+  },
+  {
     v: '2.2.25', date: '2026-12-19',
     pl: ['Motyw szkła, kształt Notch: górne rogi otwartej karty przy krawędzi ekranu wyglądają jak przedłużenie karty — bez różowych plam (zwłaszcza na Macu bez notcha).',
       'Ustawienia w motywie szkła: przełącznik „W spoczynku / Otwarta” nad podglądem ma czytelny napis zamiast białej, rozmytej plamy.'],
