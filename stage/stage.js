@@ -243,7 +243,7 @@ $('#prev').onclick = () => cmd('prev'); $('#nextT').onclick = () => cmd('next');
 $('#close').onclick = () => W.send('stage-toggle');
 addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') { if (e.key === 'Escape') { if (e.target.value) { e.target.value = ''; e.target.oninput(); } else e.target.blur(); } return; } // pisanie w wyszukiwarce nie steruje muzyką
-  if (e.key === 'Escape') W.send('stage-toggle');
+  if (e.key === 'Escape') { if (!Spot.esc()) W.send('stage-toggle'); }
   else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); if (vol) setVol((vol.mute ? 0 : vol.level) + (e.key === 'ArrowUp' ? 0.04 : -0.04)); } else if (e.key === 'm' || e.key === 'M') toggleMute();
   else if (e.shiftKey && /^Arrow(Left|Right)$/.test(e.key)) { const m = st.media; if (m && m.end > 1) jump((pos() + (e.key === 'ArrowRight' ? 5 : -5)) / m.end); }
   else if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); cmd('toggle'); } else if (e.key === 'ArrowRight') cmd('next'); else if (e.key === 'ArrowLeft') cmd('prev');

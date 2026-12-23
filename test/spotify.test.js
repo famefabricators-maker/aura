@@ -2,7 +2,7 @@
 const test = require('node:test'), assert = require('node:assert'), crypto = require('crypto');
 const Module = require('module'), load = Module._load;
 Module._load = function (n, ...a) { return n === 'electron' ? { app: { getLocale: () => 'pl', getPath: () => require('os').tmpdir() } } : load.call(this, n, ...a); };
-const { Spotify } = require('../lib/spotify');
+const { Spotify, arrange } = require('../lib/spotify');
 const ID = 'a'.repeat(32), res = (status, body, h = {}) => ({ ok: status < 400, status, headers: { get: k => h[k] ?? null }, json: async () => body, text: async () => (body ? JSON.stringify(body) : '') });
 const tr = n => ({ uri: 'spotify:track:' + n, name: 'Utwór ' + n, artists: [{ name: 'A' }, { name: 'B' }], duration_ms: 1000, album: { images: [{ url: 'https://i.scdn.co/640', width: 640 }, { url: 'https://i.scdn.co/300', width: 300 }, { url: 'https://i.scdn.co/64', width: 64 }] } });
 function make(api, o = {}) {
@@ -43,5 +43,13 @@ test('utwór z kolejki spoza playlisty gra z resztą kolejki', async () => {
 });
 test('playlisty i utwory: stare i nowe pola, puste pozycje', async () => {
   const s = make((m, p) => (p.startsWith('/me/playlists') ? res(200, { items: [{ id: 'p', uri: 'spotify:playlist:p', name: 'P', images: null, items: { total: 3 } }, null] }) : res(200, { items: [{ item: tr('1') }, { track: tr('2') }, { item: null }], next: 'x' })));
-  assert.equal((await s.run('playlists')).data[0].n, 3); const t = (await s.run('tracks', { id: 'p' })).data; assert.equal(t.items.length, 2); assert.equal(t.next, 50); assert.equal((await s.run('tracks', { id: '../me' })).ok, false);
+  assert.equal((await s.run('playlists')).data[0].n, 3); const t = (await s.run('tracks', { id: 'p' })).data; assert.equal(t.items.length, 2); assert.equal(t.next, 100); assert.equal((await s.run('tracks', { id: '../me' })).ok, false);
+});
+test('sortowanie: cała playlista, od najnowszych, gra w tej samej kolejności', async () => {
+  const all = [...Array(150).keys()].map(i => ({ added_at: `20${10 + Math.floor(i / 10)}-01-01T00:00:00Z`, item: { ...tr('x' + i), is_playable: i !== 148 } })), asked = [];
+  const s = make((m, p, q) => { if (m === 'PUT') return res(204, null); const o = +/offset=(\d+)/.exec(p)[1]; asked.push(o); return res(200, { items: all.slice(o, o + 100), next: o + 100 < 150 ? 'x' : null }); });
+  const a = (await s.run('tracks', { id: 'p', sort: 'new' })).data; assert.equal(a.items[0].uri, 'spotify:track:x149'); assert.equal(a.items.length, 100); assert.equal(a.next, 100);
+  assert.equal((await s.run('tracks', { id: 'p', sort: 'new', offset: 100 })).data.items.at(-1).uri, 'spotify:track:x0'); assert.equal((await s.run('tracks', { id: 'p', sort: 'old' })).data.items[0].uri, 'spotify:track:x0'); assert.deepEqual(asked, [0, 100]);
+  assert.equal((await s.run('from', { id: 'p', sort: 'new', index: 0 })).ok, true); const u = JSON.parse(s.log.at(-1)[2]).uris; assert.equal(u.length, 100); assert.deepEqual(u.slice(0, 2), ['spotify:track:x149', 'spotify:track:x147']);
+  assert.deepEqual(arrange([{ name: 'Żaba', by: 'b' }, { name: 'ala', by: 'C' }, { name: 'Łza', by: 'a' }], 'name').map(x => x.name), ['ala', 'Łza', 'Żaba']);
 });
