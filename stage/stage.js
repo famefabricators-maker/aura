@@ -185,21 +185,21 @@ setInterval(() => {
   document.body.classList.toggle('kin', on); if (!on) Kin.clear(); else if (Kin.tick(p) && !drag) kick = 1;
 }, 33);
 const showLook = () => { const b = $('#look'); b.classList.toggle('on', show); b.title = show ? L('Zwykły tekst', 'Plain lyrics') : L('Tekst w różnych stylach', 'Lyrics in many styles'); b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', show); };
-$('#look').textContent = 'Aa'; $('#look').onclick = () => { show = !show; showLook(); W.invoke('settings-set', { stageShow: show }); };
+$('#look').innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10 3.2c.7 4.6 2.5 6.5 7.1 7.3-4.6.8-6.4 2.7-7.1 7.3-.7-4.6-2.5-6.5-7.1-7.3 4.6-.8 6.4-2.7 7.1-7.3z"/><path d="M18.3 13.6c.35 2.3 1.25 3.2 3.5 3.6-2.25.4-3.15 1.3-3.5 3.6-.35-2.3-1.25-3.2-3.5-3.6 2.25-.4 3.15-1.3 3.5-3.6z"/><path d="M18.6 2.4c.24 1.5.8 2.1 2.3 2.4-1.5.3-2.06.9-2.3 2.4-.24-1.5-.8-2.1-2.3-2.4 1.5-.3 2.06-.9 2.3-2.4z"/></svg>'; $('#look').onclick = () => { show = !show; showLook(); W.invoke('settings-set', { stageShow: show }); };
 
-// ---------- panele: kolejka i Spotify ----------
+// ---------- panel Spotify ----------
 let panels = false, panT = 0;
 const rect = e => { const r = e.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) }; };
 function layPanels() {
-  const l = Math.round(Math.max(250, Math.min(420, innerWidth * 0.17))), r = Math.round(Math.max(430, Math.min(860, innerWidth * 0.32)));
-  $('#panL').style.width = l + 'px'; $('#panR').style.width = r + 'px'; const s = document.body.style;
-  s.setProperty('--pl', panels ? l + 28 + 'px' : '0px'); s.setProperty('--pr', panels ? r + 28 + 'px' : '0px');
-  W.send('stage-panels', panels ? { on: true, left: rect($('#panL')), right: rect($('#panR')) } : { on: false });
+  const r = Math.round(Math.max(430, Math.min(860, innerWidth * 0.32)));
+  $('#panR').style.width = r + 'px'; const s = document.body.style;
+  s.setProperty('--pl', '0px'); s.setProperty('--pr', panels ? r + 28 + 'px' : '0px');
+  W.send('stage-panels', panels ? { on: true, right: rect($('#panR')) } : { on: false });
 }
 function setPanels(on, save) {
   if (panels === on) return; panels = on; document.body.classList.toggle('panels', on); const b = $('#spot'); b.classList.toggle('on', on);
-  b.title = on ? L('Schowaj kolejkę i Spotify', 'Hide the queue and Spotify') : L('Kolejka i Spotify', 'Queue and Spotify'); b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', on);
-  $('#panR p').textContent = L('Wczytuję Spotify…', 'Loading Spotify…'); $('#panL p').textContent = L('Zaloguj się do Spotify po prawej stronie, a tutaj pojawi się kolejka.', 'Sign in to Spotify on the right and the queue will appear here.');
+  b.title = on ? L('Schowaj Spotify', 'Hide Spotify') : L('Pokaż Spotify', 'Show Spotify'); b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', on);
+  $('#panR p').textContent = L('Wczytuję Spotify…', 'Loading Spotify…');
   layPanels(); clearTimeout(panT); panT = setTimeout(() => { measure(); tick(); Kin.refit(); }, 540); if (save) W.invoke('settings-set', { stagePanels: on });
 }
 $('#spot').innerHTML = I.svg('list'); $('#spot').onclick = () => setPanels(!panels, true);
@@ -248,7 +248,7 @@ addEventListener('keydown', e => {
   else if (e.shiftKey && /^Arrow(Left|Right)$/.test(e.key)) { const m = st.media; if (m && m.end > 1) jump((pos() + (e.key === 'ArrowRight' ? 5 : -5)) / m.end); }
   else if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); cmd('toggle'); } else if (e.key === 'ArrowRight') cmd('next'); else if (e.key === 'ArrowLeft') cmd('prev');
 });
-W.on('media', setMedia); W.on('thumb', d => setThumb(d)); W.on('lyrics', setLyrics); W.on('stage', c => { if (c === 'close') shut(); else if (c === 'panels-off') setPanels(false, true); else if (c && c.panel) $(c.panel === 'right' ? '#panR p' : '#panL p').textContent = c.text; });
+W.on('media', setMedia); W.on('thumb', d => setThumb(d)); W.on('lyrics', setLyrics); W.on('stage', c => { if (c === 'close') shut(); else if (c === 'panels-off') setPanels(false, true); else if (c && c.panel) $('#panR p').textContent = c.text; });
 
 (async () => {
   const s = await W.invoke('stage-state');
@@ -257,7 +257,7 @@ W.on('media', setMedia); W.on('thumb', d => setThumb(d)); W.on('lyrics', setLyri
   let ok = false; try { ok = initGL(); } catch (e) { console.error(e); }
   if (!ok) { document.body.style.background = '#15161d'; window.paint = () => {}; }
   vol = s.vol || null; drawVol();
-  words = s.words !== false; showWords(); show = s.show !== false; showLook(); $('#spot').title = L('Kolejka i Spotify', 'Queue and Spotify');
+  words = s.words !== false; showWords(); show = s.show !== false; showLook(); $('#spot').title = L('Pokaż Spotify', 'Show Spotify');
   openPanels = !!s.panels; setMedia(s.media); setLyrics(s.lyrics); await setThumb(s.thumb, true); mixAt = -1e4;
   W.send('stage-ready');
   await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
