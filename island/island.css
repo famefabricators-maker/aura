@@ -207,13 +207,12 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 11px;
 #music.empty-state > :not(.empty):not(.m-bg):not(.m-vig) { display: none; }
 
 /* agenci */
-/* karta Agenci bez pracujących agentów: promienisty stworek w kolorze Claude, mruga i lekko oddycha */
+/* karta Agenci bez pracujących agentów: znak Claude, lekko oddycha */
 .a-pet { width: 62px; height: 62px; margin-bottom: 6px; color: #d97757; }
 .a-pet svg { width: 100%; height: 100%; overflow: visible; }
-.a-pet .rays { transform-origin: 32px 32px; } .a-pet .eyes { transform-origin: 32px 32px; }
-#card.on #agents.on .a-pet .rays { animation: petRays 9s ease-in-out infinite; } #card.on #agents.on .a-pet .eyes { animation: petBlink 5.2s infinite; }
+.a-pet .rays { transform-origin: 50% 50%; }
+#card.on #agents.on .a-pet .rays { animation: petRays 9s ease-in-out infinite; }
 @keyframes petRays { 0%, 100% { transform: rotate(-5deg) scale(.97); } 50% { transform: rotate(7deg) scale(1.03); } }
-@keyframes petBlink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
 body.reduce .a-pet .rays { animation: none !important; }
 .a-usage .mk { align-self: center; color: #d97757; display: grid; } .a-usage .mk .i { width: 17px; height: 17px; }
 .a-usage .rf { align-self: center; width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center; color: var(--dim); } .a-usage .rf:hover { background: var(--row-hi); color: var(--fg); } .a-usage .rf .i { width: 13px; height: 13px; }

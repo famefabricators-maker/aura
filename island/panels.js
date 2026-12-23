@@ -369,7 +369,7 @@ W.on('notices', n => { st.notices = n || []; renderNotices(); });
 $('#nClear').onclick = () => W.send('notices-clear');
 
 // =============== AGENCI ===============
-$('#aPet').innerHTML = '<svg viewBox="0 0 64 64" aria-hidden="true"><path class="rays" d="M32.0 19.0L32.0 3.0M38.5 20.7L44.2 10.8M43.3 25.5L57.1 17.5M45.0 32.0L56.5 32.0M43.3 38.5L57.1 46.5M38.5 43.3L44.2 53.2M32.0 45.0L32.0 61.0M25.5 43.3L19.8 53.2M20.7 38.5L6.9 46.5M19.0 32.0L7.5 32.0M20.7 25.5L6.9 17.5M25.5 20.7L19.7 10.8" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><circle cx="32" cy="32" r="15.5" fill="currentColor"/><g class="eyes" fill="#2a1710"><rect x="25" y="27" width="4" height="9" rx="2"/><rect x="35" y="27" width="4" height="9" rx="2"/></g></svg>';
+$('#aPet').innerHTML = I.svg('claude', 'rays');
 document.addEventListener('tab', async e => {
   if (e.detail !== 'agents') return;
   if (st.S.claudeUsage) W.send('ai-usage-refresh');
