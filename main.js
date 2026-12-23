@@ -549,6 +549,7 @@ ipcMain.on('app-volume', (_, level) => {
 });
 helper.on('focusapp', r => {
   if (!r || r.ok) return;
+  if (r.id === 'openbot') { if (fs.existsSync(OPENBOT_EXE)) shell.openPath(OPENBOT_EXE); return; }
   const name = mediaProcName(r.id || ''), exe = appExe.get(r.id);
   if (/spotify/i.test(r.id || '')) shell.openExternal('spotify:');
   else if (exe && !BROWSERS.test(name) && fs.existsSync(exe)) shell.openPath(exe);
@@ -1127,6 +1128,7 @@ ipcMain.on('notice-open', (_, id) => {
   if (n && n.kind === 'access') { shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility'); return; } // Mac: zgoda „Dostępność”
   if (n && n.kind === 'web') { if (webWin && !webWin.isDestroyed()) { if (webWin.isMinimized()) webWin.restore(); webWin.show(); webWin.focus(); } return; } // powiadomienie ze strony: pokaż okno Web
   if (n && n.kind === 'app' && n.aumid) { execFile('explorer.exe', ['shell:AppsFolder\\' + n.aumid], () => {}); return; } // otwórz program, od którego było powiadomienie
+  if (n && n.kind === 'agent' && /^OpenBot/.test(n.title)) { openOpenbot(); return; }
   if (!n || !n.path || !fs.existsSync(n.path)) return;
   if ((n.kind === 'phone' || n.kind === 'download') && RUNNABLE.test(n.path)) shell.showItemInFolder(n.path); else shell.openPath(n.path);
 });
@@ -1142,7 +1144,9 @@ openbot.on('agent', d => onAgent(d));
 const configureOpenbot = () => { if (S().openbotAgents && S().agentsEnabled) openbot.start(); else openbot.stop(); };
 app.whenReady().then(() => setTimeout(configureOpenbot, 4000));
 const OPENBOT_EXE = IS_MAC ? '/Applications/OpenBot.app' : path.join(process.env.LOCALAPPDATA || '', 'Programs', 'openbot', 'OpenBot.exe');
-ipcMain.on('agent-open', (_, id) => { const a = agents.get(String(id)); if (a && a.harness === 'OpenBot' && fs.existsSync(OPENBOT_EXE)) shell.openPath(OPENBOT_EXE); });
+// OpenBot zwykle już działa, a drugie uruchomienie nie wyciąga jego okna na wierzch — najpierw szukamy okna, dopiero potem start
+function openOpenbot() { if (IS_MAC) shell.openPath(OPENBOT_EXE); else helper.send({ c: 'focusapp', proc: 'openbot', hint: '', id: 'openbot' }); }
+ipcMain.on('agent-open', (_, id) => { const a = agents.get(String(id)); if (a && a.harness === 'OpenBot') openOpenbot(); });
 function onAgent(d) {
   if (!S().agentsEnabled && d.state !== 'end') return;
   if (S().openbotAgents && d.harness === 'Claude Code' && require('./lib/openbot').AGENT.test(d.project || '')) return; // ta sama praca przychodzi już z OpenBota
@@ -1171,6 +1175,7 @@ helper.on('toast', t => {
   if (/^(aura|electron|wyspa)$/i.test(app)) return;
   const ignore = (S().appNotificationsIgnore || []).map(x => String(x).toLowerCase());
   if (ignore.includes(app.toLowerCase())) return;
+  if (S().openbotAgents && /^openbot$/i.test(app) && [...agents.values()].some(x => x.harness === 'OpenBot' && x.project === t.title)) return; // ten sam agent zgłasza się już sam
   addNotice({ kind: 'app', title: t.title ? `${app}: ${t.title}` : app || L('Powiadomienie', 'Notification'), body: t.body || '', aumid: t.aumid });
 });
 
