@@ -17,13 +17,34 @@ on:
         description: 'Tylko krok 4 (pobrany .dmg), bez budowania z kodu'
         type: boolean
         default: false
+      tylko_tv:
+        description: 'Tylko tryb telewizora (z kodu, z notchem i bez)'
+        type: boolean
+        default: false
       tylko_nowosci:
         description: 'Tylko budowanie i krok 10 (świeży profil)'
         type: boolean
         default: false
 
 jobs:
+  tv:
+    if: ${{ inputs.tylko_tv }}
+    runs-on: macos-latest
+    timeout-minutes: 12
+    env:
+      OUT: ${{ github.workspace }}/aura-mac-tv
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Tryb telewizora na prawdziwym ekranie macOS
+        run: bash .github/mac-tv.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: aura-mac-tv, path: aura-mac-tv }
   test:
+    if: ${{ !inputs.tylko_tv }}
     runs-on: macos-latest
     timeout-minutes: 30
     env:

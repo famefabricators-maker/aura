@@ -6,6 +6,7 @@
   <title>Aura</title>
   <link rel="stylesheet" href="../island/fonts.css">
   <link rel="stylesheet" href="stage.css">
+  <link rel="stylesheet" href="kinetic.css">
 </head>
 <body>
   <canvas id="water"></canvas>
@@ -14,15 +15,21 @@
     <div class="meta"><h1 id="title"></h1><p id="artist"></p></div>
     <div class="lyr" id="lyr" aria-live="off"><div class="roll" id="roll"></div></div>
   </main>
+  <div id="kin" aria-hidden="true"></div>
+  <aside class="pan" id="panL"><p></p></aside><aside class="pan" id="panR"><p></p></aside>
+  <div id="mini"><span id="miniArt"></span><div><b id="miniT"></b><small id="miniA"></small></div></div>
   <footer id="bar">
     <span id="pos">0:00</span><div class="track" id="track"><div class="rail"><i id="fill"></i></div><b id="knob"></b></div><span id="end"></span>
   </footer>
   <nav id="ctl"><button id="prev"></button><button id="play" class="big"></button><button id="nextT"></button></nav>
   <div id="vol"><button id="mute"></button><div class="track" id="vtrack"><div class="rail"><i id="vfill"></i></div><b id="vknob"></b></div><span id="vpct"></span></div>
+  <button id="spot"></button>
+  <button id="look"></button>
   <button id="words"></button>
   <button id="close"></button>
   <script src="../island/lang.js"></script>
   <script src="../island/icons.js"></script>
+  <script src="kinetic.js"></script>
   <script src="stage.js"></script>
 </body>
 </html>

@@ -1,0 +1,22 @@
+/* kroje napisów w trybie telewizora (licencje OFL obok, w stage/fonts) */
+@font-face { font-family: "K Anton"; font-weight: 400; src: url("fonts/anton-latin-400-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212; }
+@font-face { font-family: "K Anton"; font-weight: 400; src: url("fonts/anton-latin-ext-400-normal.woff2") format("woff2"); unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF, U+2C60-2C7F; }
+@font-face { font-family: "K Slab"; font-weight: 400; src: url("fonts/alfa-slab-one-latin-400-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212; }
+@font-face { font-family: "K Slab"; font-weight: 400; src: url("fonts/alfa-slab-one-latin-ext-400-normal.woff2") format("woff2"); unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF, U+2C60-2C7F; }
+@font-face { font-family: "K Brush"; font-weight: 400; src: url("fonts/caveat-brush-latin-400-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212; }
+@font-face { font-family: "K Brush"; font-weight: 400; src: url("fonts/caveat-brush-latin-ext-400-normal.woff2") format("woff2"); unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF, U+2C60-2C7F; }
+@font-face { font-family: "K Abril"; font-weight: 400; src: url("fonts/abril-fatface-latin-400-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212; }
+@font-face { font-family: "K Abril"; font-weight: 400; src: url("fonts/abril-fatface-latin-ext-400-normal.woff2") format("woff2"); unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF, U+2C60-2C7F; }
+@font-face { font-family: "K Round"; font-weight: 800; src: url("fonts/baloo-2-latin-800-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212; }
+@font-face { font-family: "K Round"; font-weight: 800; src: url("fonts/baloo-2-latin-ext-800-normal.woff2") format("woff2"); unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF, U+2C60-2C7F; }
+#kin { position: fixed; left: var(--pl, 0px); right: var(--pr, 0px); top: 0; bottom: 13vh; pointer-events: none; perspective: 1100px; transition: left .5s cubic-bezier(.3,.7,.2,1), right .5s cubic-bezier(.3,.7,.2,1); }
+.k { position: absolute; left: 50%; top: 52%; display: flex; flex-direction: column; align-items: center; justify-content: center; white-space: nowrap; color: #fff; transform-style: preserve-3d; will-change: transform, opacity; }
+.k .r { display: flex; justify-content: center; align-items: baseline; gap: .24em; font-size: 100px; } .k .w { display: inline-block; opacity: 0; will-change: transform, opacity; } .k .l { display: inline-block; }
+.k.stack { font-family: "K Round", "Manrope Variable", sans-serif; } .k.stack .r { line-height: .9; text-shadow: 0 0 .16em rgba(255,255,255,.75), 0 0 .5em rgba(255,255,255,.3); }
+.k.poster { font-family: "K Anton", Impact, sans-serif; text-transform: uppercase; } .k.poster .r { line-height: 1.13; letter-spacing: -.01em; } .k.poster .r:nth-child(even) { color: var(--ac, #ffd36b); }
+.k.solo { font-family: "K Slab", Georgia, serif; text-transform: uppercase; color: var(--ac, #ff8fb1); } .k.solo .r { line-height: 1.1; } .k.solo .r .w { text-shadow: .035em .045em 0 rgba(0,0,0,.4); }
+.k.brush { font-family: "K Brush", "Segoe Print", cursive; } .k.brush .r { line-height: 1.02; } .k.brush .w.hot { color: var(--ac, #9dff57); }
+.k.serif { font-family: "K Abril", Georgia, serif; } .k.serif .r { line-height: 1.08; letter-spacing: -.02em; } .k.serif .w.hot { color: var(--ac, #ffcf9e); }
+.k.wave { font-family: "K Round", "Manrope Variable", sans-serif; } .k.wave .r { line-height: 1.15; } .k.wave .w.hot { color: var(--ac, #8fd3ff); }
+.k.echo { font-family: "K Anton", Impact, sans-serif; text-transform: uppercase; } .k.echo .r { line-height: 1.2; } .k.echo .w { position: relative; } .k.echo .w::before, .k.echo .w::after { content: attr(data-w); position: absolute; left: 0; top: 0; color: transparent; -webkit-text-stroke: .014em var(--ac, #fff); z-index: -1; }
+.k.echo .w::before { transform: translateY(-.62em); opacity: .55; } .k.echo .w::after { transform: translateY(.62em); opacity: .55; }

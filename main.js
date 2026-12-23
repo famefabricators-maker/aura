@@ -137,7 +137,7 @@ const stage = new (require('./lib/stage').Stage)({
   preload: path.join(__dirname, 'preload.js'),
   display: () => screen.getPrimaryDisplay(),
   origin: () => { const b = island && !island.isDestroyed() ? island.getBounds() : { x: 0, y: 0 }, r = rects.c; return { x: b.x + r.x, y: b.y + r.y, w: r.w, h: Math.max(8, r.h) }; },
-  state: () => ({ vol: sys.vol || null, media: sys.media || null, thumb: sys.thumb || null, lyrics: S().lyrics ? lastLyrics : null, words: S().lyrics && S().stageLyrics !== false }),
+  state: () => ({ vol: sys.vol || null, media: sys.media || null, thumb: sys.thumb || null, lyrics: S().lyrics ? lastLyrics : null, words: S().lyrics && S().stageLyrics !== false, show: S().stageShow !== false, panels: !!S().stagePanels }),
   changed: () => { if (!quitting) applyFullscreen(); },
 });
 function toggleStage() {
@@ -155,7 +155,7 @@ function stageIdleTick() {
       const idle = powerMonitor.getSystemIdleTime(), p = screen.getCursorScreenPoint(), m = sys.media;
       const act = stageIdle.tick({ minutes: Number(S().stageIdle) || 0, idle, on: stage.on, cursor: p.x + ',' + p.y, playing: !!(m && m.has && m.playing), app: m && m.app,
         blocked: fsOn || userHidden || open || searching || alertActive || !!viewWin || !!(sys.inuse.cam && sys.inuse.cam.length) || (!stage.on && idle >= 180 && powerMonitor.getSystemIdleState(1) === 'locked') });
-      if (act === 'open') stage.open(); else if (act === 'close') stage.close();
+      if (act === 'open') stage.open(true); else if (act === 'close') stage.close();
       if (stageIdle.auto && stage.on) wait = 150;
     }
   } catch (e) { logError('tryb telewizora przy bezczynności', e); }
@@ -165,6 +165,7 @@ app.whenReady().then(() => { stageIdleT = setTimeout(stageIdleTick, 15000); });
 ipcMain.on('stage-toggle', toggleStage);
 ipcMain.on('stage-ready', () => stage.ready());
 ipcMain.on('stage-covered', (_, v) => stage.setCovered(v));
+ipcMain.on('stage-panels', (e, d) => { if (stage.on && e.sender === stage.win.webContents) stage.panels(d); });
 ipcMain.on('stage-closed', () => stage.destroy());
 ipcMain.handle('stage-state', () => stage.info());
 
@@ -2022,11 +2023,13 @@ function setupCapture() {
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb, d) => cb(['media', 'display-capture'].includes(perm) && own(wc, d && d.requestingUrl)));
   session.defaultSession.setPermissionCheckHandler((wc, perm, origin) => ['media', 'display-capture'].includes(perm) && own(wc, origin));
   // karta Web (obce strony): bez kamery, mikrofonu, lokalizacji, powiadomień, otwierania programów przez protokoły itp.
-  const web = session.fromPartition('persist:wyspa-web');
+  const webs = ['persist:wyspa-web', 'persist:aura-spotify'].map(p => session.fromPartition(p)); // druga: panele w trybie telewizora
   const WEB_OK = new Set(['fullscreen', 'clipboard-sanitized-write', 'pointerLock', 'mediaKeySystem']);
-  web.setPermissionRequestHandler((wc, perm, cb) => cb(WEB_OK.has(perm)));
-  web.setPermissionCheckHandler((wc, perm) => WEB_OK.has(perm));
-  web.setDisplayMediaRequestHandler((req, cb) => cb({}));
+  for (const web of webs) {
+    web.setPermissionRequestHandler((wc, perm, cb) => cb(WEB_OK.has(perm)));
+    web.setPermissionCheckHandler((wc, perm) => WEB_OK.has(perm));
+    web.setDisplayMediaRequestHandler((req, cb) => cb({}));
+  }
 }
 // Własne okna (wyspa, ustawienia, czat, tapeta, pasek Web) nie mogą przejść na obcą stronę ani otwierać nowych okien.
 app.on('web-contents-created', (_, wc) => {

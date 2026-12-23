@@ -2,7 +2,7 @@
 html, body { width: 100%; height: 100%; overflow: hidden; background: transparent; color: #fff; user-select: none; -webkit-user-select: none; font-family: "Manrope Variable", system-ui, sans-serif; }
 body.idle, body.idle * { cursor: none !important; }
 #water { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
-#scene { position: fixed; inset: 0 0 11vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3.4vh; padding: 0 8vw; }
+#scene { position: fixed; inset: 0 var(--pr, 0px) 11vh var(--pl, 0px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3.4vh; padding: 0 8vw; }
 /* okładka wynurza się od strony wyspy (--from: kierunek), pozostałe napisy tuż za nią */
 .cover { width: min(44vh, 40vw); aspect-ratio: 1; position: relative; flex: none; border-radius: 2.2vh; background: rgba(255,255,255,.08); display: grid; place-items: center;
   box-shadow: 0 3vh 9vh rgba(0,0,0,.45), 0 .6vh 2vh rgba(0,0,0,.3); opacity: 0; transform: translateY(var(--from, 26vh)) scale(.5);
@@ -19,7 +19,7 @@ body .lyr:not(.on) { height: 0; margin-top: -3.4vh; opacity: 0; }
 /* wszystkie wersy w jednej kolumnie: przesuwa się ona, a wers im bliżej środka, tym jaśniejszy i większy (stage.js) */
 .roll { position: absolute; left: 0; right: 0; top: 0; will-change: transform; }
 .roll p { padding: .85vh 4%; font-size: clamp(20px, 3.3vh, 50px); font-weight: 700; letter-spacing: -.015em; line-height: 1.2; text-wrap: balance; opacity: .3; }
-#bar { position: fixed; left: 0; right: 0; bottom: 5.2vh; margin: auto; width: min(760px, 60vw); display: flex; align-items: center; gap: 16px; font-size: clamp(13px, 1.5vh, 20px); font-weight: 600; font-variant-numeric: tabular-nums; color: rgba(255,255,255,.7); }
+#bar { position: fixed; left: var(--pl, 0px); right: var(--pr, 0px); bottom: 5.2vh; margin: auto; width: min(760px, calc((100vw - var(--pl, 0px) - var(--pr, 0px)) * .56)); display: flex; align-items: center; gap: 16px; font-size: clamp(13px, 1.5vh, 20px); font-weight: 600; font-variant-numeric: tabular-nums; color: rgba(255,255,255,.7); }
 .track { flex: 1; position: relative; height: 36px; display: flex; align-items: center; cursor: pointer; touch-action: none; } /* pole chwytania większe niż sam pasek */
 .rail { width: 100%; height: max(4px, .5vh); border-radius: 9px; background: rgba(255,255,255,.2); overflow: hidden; transition: height .18s ease; }
 .track:hover .rail, .track.drag .rail { height: max(8px, .8vh); }
@@ -28,21 +28,30 @@ body .lyr:not(.on) { height: 0; margin-top: -3.4vh; opacity: 0; }
 body.noseek .track { cursor: default; pointer-events: none; }
 #fill, #vfill { display: block; height: 100%; width: 100%; border-radius: 9px; background: #fff; transform: translateX(-100%); }
 /* przyciski tylko przy ruchu myszy */
-#ctl, #close, #words, #vol { position: fixed; opacity: 0; transition: opacity .3s ease; pointer-events: none; }
-#ctl { left: 0; right: 0; bottom: 9.8vh; display: flex; justify-content: center; gap: 18px; }
-body.shown:not(.idle) #ctl, body.shown:not(.idle) #close, body.shown:not(.idle) #words, body.shown:not(.idle) #vol { opacity: 1; pointer-events: auto; }
+#ctl, #close, #words, #look, #spot, #vol { position: fixed; opacity: 0; transition: opacity .3s ease; pointer-events: none; }
+#ctl { left: var(--pl, 0px); right: var(--pr, 0px); bottom: 9.8vh; display: flex; justify-content: center; gap: 18px; }
+body.shown:not(.idle) #ctl, body.shown:not(.idle) #close, body.shown:not(.idle) #words, body.shown:not(.idle) #look, body.shown:not(.idle) #spot, body.shown:not(.idle) #vol { opacity: 1; pointer-events: auto; }
 button { width: 48px; height: 48px; border: 0; border-radius: 50%; background: rgba(255,255,255,.13); color: #fff; display: grid; place-items: center; cursor: pointer; transition: background-color .15s, transform .14s cubic-bezier(.3,.7,.4,1); }
 button:hover { background: rgba(255,255,255,.24); } button:active { transform: scale(.94); } button svg { width: 22px; height: 22px; }
 button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 #close { top: 28px; right: 28px; }
 #words { top: 28px; right: 88px; }
+#look { top: 28px; right: 148px; font: 700 17px "K Abril", Georgia, serif; } #spot { top: 28px; right: 208px; }
 #vol { right: 28px; bottom: 4vh; width: min(230px, 17vw); display: flex; align-items: center; gap: 12px; font-size: clamp(13px, 1.5vh, 20px); font-weight: 600; font-variant-numeric: tabular-nums; color: rgba(255,255,255,.7); }
 #vol button { flex: none; } #vpct { min-width: 2.9em; text-align: right; }
-#words:not(.on) { color: rgba(255,255,255,.5); background: rgba(255,255,255,.07); }
+#words:not(.on), #look:not(.on), #spot:not(.on) { color: rgba(255,255,255,.5); background: rgba(255,255,255,.07); }
 body.shown .cover { opacity: 1; transform: none; }
 body.shown.paused .cover { transform: scale(.93); }
 body.shown .meta, body.shown .lyr, body.shown #bar { opacity: 1; }
 body.empty #bar, body.empty #ctl { visibility: hidden; }
+/* napisy na środku (kinetic.js): okładka i tytuł schodzą do rogu, wracają w przerwie bez śpiewu */
+body.shown.kin .cover { opacity: 0; transform: scale(.8); } body.shown.kin .meta, body.shown.kin .lyr { opacity: 0; }
+#mini { position: fixed; left: 28px; bottom: 4vh; height: 48px; max-width: 19vw; display: flex; align-items: center; gap: 12px; opacity: 0; transform: translateY(10px); transition: opacity .4s ease, transform .5s cubic-bezier(.3, .7, .2, 1); pointer-events: none; }
+body.shown.kin #mini { opacity: 1; transform: none; } #miniArt { flex: none; width: 48px; height: 48px; border-radius: 9px; background: rgba(255,255,255,.12) center/cover; box-shadow: 0 6px 18px rgba(0,0,0,.35); }
+#mini div { min-width: 0; } #mini b, #mini small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #mini b { font-size: clamp(14px, 1.7vh, 22px); font-weight: 700; } #mini small { font-size: clamp(12px, 1.4vh, 18px); font-weight: 550; color: rgba(255,255,255,.72); }
+/* panele: kolejka z lewej, Spotify z prawej; strona Spotify to osobny widok kładziony na tym miejscu (lib/stage.js) */
+.pan { position: fixed; top: 92px; bottom: calc(4vh + 72px); border-radius: 18px; background: rgba(12, 12, 16, .55); display: grid; place-items: center; padding: 28px; text-align: center; opacity: 0; pointer-events: none; transition: opacity .4s ease; }
+.pan p { font-size: 16px; line-height: 1.5; font-weight: 550; color: rgba(255,255,255,.78); max-width: 26em; text-wrap: balance; } #panL { left: 28px; } #panR { right: 28px; } body.shown.panels .pan { opacity: 1; }
 body.closing .cover { transition: transform .5s cubic-bezier(.5, 0, .8, .4), opacity .38s ease .08s; }
 body.closing .meta, body.closing .lyr, body.closing #bar { transition: opacity .2s ease; }
 @media (max-aspect-ratio: 1/1) { .cover { width: min(44vh, 66vw); } }
