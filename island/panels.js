@@ -24,7 +24,7 @@ function prettyApp(id) {
 }
 let seeking = null, seekGuard = 0; // ułamek utworu podczas przeciągania paska / blokada starych pozycji po przewinięciu
 function mediaPos() { const m = st.media; if (!m) return 0; if (seeking != null && m.end > 0) return seeking * m.end; let p = m.pos || 0; if (m.playing && m.upd) p += (Date.now() - m.upd) / 1000; return m.end > 0 ? Math.min(p, m.end) : p; }
-let albumColor = null, progColor = null;
+let albumColor = null, progColor = null, albumEdge = null; // albumEdge: średni kolor okładki przyciemniony jak brzeg karty (0–1)
 // Kolor paska postępu na tle okładki: wyraźny, ale z tej samej okładki — drugi kolor obrazka, którego odcień leży daleko
 // od dominującego (tła). Gdy okładka ma jeden kolor: barwa dopełniająca; szara okładka: prawie biały. Zawsze jasny
 // i nasycony, bo tło karty to przyciemniona, rozmyta okładka.
@@ -53,13 +53,15 @@ function extractColor(src) {
     const c = document.createElement('canvas'); c.width = c.height = 16;
     const x = c.getContext('2d'); x.drawImage(img, 0, 0, 16, 16);
     const d = x.getImageData(0, 0, 16, 16).data; let best = null, bs = -1;
-    let lum = 0;
-    for (let i = 0; i < d.length; i += 4) { const [r, g, b] = [d[i], d[i + 1], d[i + 2]]; lum += 0.2126 * r + 0.7152 * g + 0.0722 * b; const mx = Math.max(r, g, b), mn = Math.min(r, g, b); const s = (mx - mn) * (mx / 255); if (s > bs) { bs = s; best = [r, g, b]; } }
+    let lum = 0; const sum = [0, 0, 0];
+    for (let i = 0; i < d.length; i += 4) { const [r, g, b] = [d[i], d[i + 1], d[i + 2]]; sum[0] += r; sum[1] += g; sum[2] += b; lum += 0.2126 * r + 0.7152 * g + 0.0722 * b; const mx = Math.max(r, g, b), mn = Math.min(r, g, b); const s = (mx - mn) * (mx / 255); if (s > bs) { bs = s; best = [r, g, b]; } }
     albumColor = best && bs > 25 ? `rgb(${best.join(',')})` : null;
     progColor = contrastColor(d);
     // jasność okładki 0–1: jasne okładki przyciemniamy mocniej, żeby biały tekst był czytelny na żywym tle
     lum = lum / (d.length / 4) / 255;
     $('#music').style.setProperty('--mbg-dim', Math.max(0, Math.min(0.5, (lum - 0.35) * 0.9)).toFixed(2));
+    const dim = 1 - Math.max(0, Math.min(0.5, (lum - 0.35) * 0.9)); albumEdge = sum.map(v => v / (d.length / 4) / 255 * 0.62 * dim);
+    $('#mEdge').style.setProperty('--edge', `rgb(${albumEdge.map(v => Math.round(v * 255)).join(',')})`);
     renderMusic();
   };
   img.src = src;
@@ -178,7 +180,7 @@ prog.addEventListener('pointercancel', endSeek);
 $('#bPlay').onclick = () => { W.send('media', 'toggle'); if (st.media) { st.media.playing = !st.media.playing; st.media.pos = mediaPos(); st.media.upd = Date.now(); renderMusic(); update(); } };
 $('#bNext').onclick = () => W.send('media', 'next');
 $('#bPrev').onclick = () => W.send('media', 'prev');
-$('#mTv').innerHTML = I.svg('tv'); $('#mTv').onclick = e => { e.stopPropagation(); W.send('stage-toggle'); };
+$('#mTv').innerHTML = I.svg('tv'); $('#mTv').onpointerenter = () => { const k = (st.S.hotkeys || {}).stage; $('#mTv').title = L('Tryb telewizora: muzyka na cały ekran', 'TV mode: full-screen music') + (k ? ` (${k.replace('Control', 'Ctrl')})` : ''); }; $('#mTv').onclick = e => { e.stopPropagation(); W.send('stage-toggle'); };
 $('#mLyr').innerHTML = I.svg('lyrics');
 $('#mLyr').onclick = e => { e.stopPropagation(); W.invoke('settings-set', { lyrics: !st.S.lyrics }); };
 document.addEventListener('settings', () => $('#mLyr').classList.toggle('on', !!st.S.lyrics));
@@ -270,7 +272,7 @@ let titleKey = '', titleTimer = 0;
 let thumbT = 0;
 W.on('thumb', d => { // między utworami okładka na chwilę znika — stara zostaje do 0,9 s, żeby kolory przeszły od razu w nowe
   clearTimeout(thumbT);
-  const set = () => { st.thumb = d || null; if (d) extractColor(d); else { albumColor = null; progColor = null; } renderMusic(); update(); };
+  const set = () => { st.thumb = d || null; if (d) extractColor(d); else { albumColor = null; progColor = null; albumEdge = null; } renderMusic(); update(); };
   if (!d && st.thumb && st.media && st.media.has) thumbT = setTimeout(set, 900); else set();
 });
 W.on('vol', v => { st.vol = v; renderVol(); renderCall(); });
@@ -367,12 +369,20 @@ W.on('notices', n => { st.notices = n || []; renderNotices(); });
 $('#nClear').onclick = () => W.send('notices-clear');
 
 // =============== AGENCI ===============
+$('#aPet').innerHTML = '<svg viewBox="0 0 64 64" aria-hidden="true"><path class="rays" d="M32.0 19.0L32.0 3.0M38.5 20.7L44.2 10.8M43.3 25.5L57.1 17.5M45.0 32.0L56.5 32.0M43.3 38.5L57.1 46.5M38.5 43.3L44.2 53.2M32.0 45.0L32.0 61.0M25.5 43.3L19.8 53.2M20.7 38.5L6.9 46.5M19.0 32.0L7.5 32.0M20.7 25.5L6.9 17.5M25.5 20.7L19.7 10.8" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><circle cx="32" cy="32" r="15.5" fill="currentColor"/><g class="eyes" fill="#2a1710"><rect x="25" y="27" width="4" height="9" rx="2"/><rect x="35" y="27" width="4" height="9" rx="2"/></g></svg>';
+document.addEventListener('tab', async e => {
+  if (e.detail !== 'agents') return;
+  if (st.S.claudeUsage) W.send('ai-usage-refresh');
+  const on = await W.invoke('claude-status').catch(() => '') === 'connected' && st.S.agentsEnabled !== false;
+  $('#aEmptyT').textContent = on ? L('Claude ma wolne', 'Claude is off duty') : L('Brak uruchomionych agentów', 'No agents running');
+  $('#aEmptyS').textContent = on ? L('Zleć mu coś, a tutaj zobaczysz, co robi.', 'Give it a task and you’ll see here what it’s doing.') : L('Połącz Claude Code w Ustawieniach → Agenci AI.', 'Connect Claude Code in Settings → AI agents.');
+});
 const STATE_TXT = { working: L('pracuje', 'working'), needs: L('czeka na Ciebie', 'waiting for you'), done: L('skończył', 'finished') };
 function renderAgents() {
   const list = $('#aList'); list.textContent = '';
   for (const a of st.agents) {
     const row = el('div', 'row');
-    const tile = el('div', 'tile', I.svg('agent')); if (/claude/i.test(a.harness)) { tile.style.background = '#d9775733'; tile.style.color = '#e8916f'; }
+    const tile = el('div', 'tile', I.svg(/claude/i.test(a.harness) ? 'claude' : 'agent')); if (/claude/i.test(a.harness)) { tile.style.background = '#d9775733'; tile.style.color = '#e8916f'; }
     row.append(tile);
     const t = el('div', 'txt'); t.append(txt('b', '', a.title || a.harness)); const sub = txt('span', '', ''); const s = txt('span', `state ${a.state}`, STATE_TXT[a.state] || a.state);
     s.style.display = 'inline'; sub.append(s); sub.append(document.createTextNode(a.project ? ` · ${a.project}` : ` · ${a.harness}`)); t.append(sub); row.append(t);

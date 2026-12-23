@@ -143,6 +143,12 @@ section.on { opacity: 1; pointer-events: auto; transition: opacity .2s ease .05s
   background: radial-gradient(75% 90% at 58% 55%, transparent 0%, rgba(0,0,0,.2) 50%, rgba(0,0,0,.72) 100%), linear-gradient(180deg, rgba(0,0,0,.42) 0%, rgba(0,0,0,.3) 45%, transparent 62%, transparent 85%, rgba(0,0,0,.35) 100%),
     rgba(0,0,0,var(--mbg-dim, 0)); } /* --mbg-dim: im jaśniejsza okładka, tym mocniej przyciemnione (czytelny tekst) */
 .m-bg.on + .m-vig { opacity: 1; }
+/* boki karty przechodzą dokładnie w kolor kształtu wyspy (albumEdge) — „uszy” przy krawędzi ekranu i obwódka są z nią
+   jednością, bez cięcia i bez kolorowej poświaty */
+@property --edge { syntax: '<color>'; inherits: false; initial-value: transparent; }
+.m-edge { --edge: transparent; position: absolute; inset: -200px -3px -60px; pointer-events: none; opacity: 0; transition: opacity .5s, --edge .5s;
+  background: linear-gradient(90deg, var(--edge) 0, var(--edge) 5px, transparent 67px, transparent calc(100% - 67px), var(--edge) calc(100% - 5px), var(--edge) 100%); }
+#card.album .m-edge { opacity: 1; }
 .m-top { display: flex; align-items: center; gap: 12px; position: relative; }
 .m-art { width: 56px; height: 56px; border-radius: 13px; background: var(--row); flex: none; display: grid; place-items: center; position: relative; }
 .m-art img { width: 100%; height: 100%; object-fit: cover; border-radius: 13px; }
@@ -197,9 +203,17 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 11px;
 #music.empty-state > :not(.empty):not(.m-bg):not(.m-vig) { display: none; }
 
 /* agenci */
-.a-logos { display: flex; gap: 6px; margin-bottom: 6px; }
-.a-logos i { width: 26px; height: 26px; border-radius: 8px; display: block; }
-.a-logos i:nth-child(1) { background: #d97757; } .a-logos i:nth-child(2) { background: #30d158; } .a-logos i:nth-child(3) { background: #0a84ff; }
+/* karta Agenci bez pracujących agentów: promienisty stworek w kolorze Claude, mruga i lekko oddycha */
+.a-pet { width: 74px; height: 74px; margin-bottom: 6px; color: #d97757; }
+.a-pet svg { width: 100%; height: 100%; overflow: visible; }
+.a-pet .rays { transform-origin: 32px 32px; } .a-pet .eyes { transform-origin: 32px 32px; }
+#card.on #agents.on .a-pet .rays { animation: petRays 9s ease-in-out infinite; } #card.on #agents.on .a-pet .eyes { animation: petBlink 5.2s infinite; }
+@keyframes petRays { 0%, 100% { transform: rotate(-5deg) scale(.97); } 50% { transform: rotate(7deg) scale(1.03); } }
+@keyframes petBlink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
+body.reduce .a-pet .rays { animation: none !important; }
+.a-usage .mk { align-self: center; color: #d97757; display: grid; } .a-usage .mk .i { width: 17px; height: 17px; }
+.a-usage .rf { align-self: center; width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center; color: var(--dim); } .a-usage .rf:hover { background: var(--row-hi); color: var(--fg); } .a-usage .rf .i { width: 13px; height: 13px; }
+.a-usage .rf.busy .i { animation: rfSpin 1s linear infinite; } @keyframes rfSpin { to { transform: rotate(360deg); } }
 .row .state { font-size: 11px; font-weight: 700; }
 .state.working { color: #30d158; } .state.needs { color: #ff9f0a; } .state.done { color: var(--dim); }
 
@@ -534,11 +548,12 @@ body.reduce .layer, body.reduce section { transition: opacity .1s linear !import
 .a-usage { display: flex; gap: 10px; padding: 2px 2px 8px; font-size: 11px; color: var(--dim); }
 .a-usage:empty { display: none; }
 .a-usage .u { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.a-usage .hd { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .a-usage .u b { color: var(--fg); font-weight: 650; }
 .a-usage .bar { height: 4px; border-radius: 2px; background: var(--row-hi); overflow: hidden; }
 .a-usage .bar i { display: block; height: 100%; background: var(--accent); }
 .a-usage .bar i.hi { background: #ff9f0a; }
-.a-usage .err { flex: 1; }
+.a-usage .err { flex: 1; align-self: center; }
 
 /* tekst piosenki na żywo: kolumna obok odtwarzacza w karcie muzyki (bieżąca linijka wyraźna, brzegi wygaszone) */
 .m-lyrics { display: none; }

@@ -229,11 +229,12 @@ function layoutBox() {
 // otwarta karta z tłem okładki: kształt wyspy (też „uszy” przy krawędzi ekranu i pas przy notchu, których nie zakrywa
 // tło karty) przybiera przyciemniony kolor albumu — bez tego wystawały w kolorze motywu
 function albumBase(base, openness) {
-  const m = typeof albumColor === 'string' && /rgb\((\d+),\s*(\d+),\s*(\d+)\)/.exec(albumColor);
+  // średni kolor okładki, nie najjaskrawszy: przy szarej okładce z żółtym napisem karta miała żółtą obwódkę
+  const m = typeof albumEdge !== 'undefined' && albumEdge;
   albMoving = false;
   if (openness <= 0 || !$('#card').classList.contains('album')) { albNow = null; return base; }
   // kolor następnej okładki wchodzi płynnie (ok. 0,5 s), razem z tłem karty
-  const to = m ? [m[1], m[2], m[3]].map(v => (v / 255) * 0.42) : base, t = performance.now();
+  const to = m || base, t = performance.now();
   if (!albNow) albNow = to; else { const s = 1 - Math.exp(-Math.min(50, t - albAt) / 140); albNow = albNow.map((v, i) => v + (to[i] - v) * s); albMoving = albNow.some((v, i) => Math.abs(v - to[i]) > 0.003); }
   albAt = t;
   const k = Math.min(1, openness * 1.4);
@@ -249,7 +250,7 @@ function drawGL(now) {
     b2: devCapsule(),
     x: anchorX(w), y: atBottom() ? topY() + liftX : topY(), w, h, r: spring.r.x, ear: isIslandShape() ? 0 : spring.ear.x, island: isIslandShape(), flip: atBottom(), soft: isMac(),
     band: notchActiveTop() ? st.screen.notch.h - (st.screen.winY || 0) : 0, bandk: 1 - Math.min(1, openness / 0.2), // czerń tylko przy zwiniętej (skrzydełka, okienko głośności)
-    base: albumBase(T.hexToRgb(surf.base), openness), glass: !!surf.glass, blur: (st.S.glassBlur ?? 50) / 100,
+    base: albumBase(T.hexToRgb(surf.base), openness), solid: surf.glass && albNow ? Math.min(1, openness * 1.4) : 0, glass: !!surf.glass, blur: (st.S.glassBlur ?? 50) / 100,
     tint: surf.glass ? 0.72 - openness * 0.2 : 0, ...regionUniforms(),
     accent: T.hexToRgb(st.accent), time: (now - t0) / 1000, open: openness, fx: surf.fx || 0, light: surf.light,
   });

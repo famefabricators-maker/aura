@@ -3,6 +3,8 @@ window.ICONS = (() => {
   const P = {
     music: '<path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
     bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+    claude: '<path stroke-width="2.3" d="M12.0 8.6L12.0 2.6M13.8 9.1L16.3 5.4M15.1 10.6L20.6 8.1M15.4 12.5L19.8 13.1M14.6 14.2L19.1 18.2M13.0 15.3L14.2 19.6M11.0 15.3L9.4 21.0M9.4 14.2L6.0 17.2M8.6 12.5L2.7 13.3M8.9 10.6L4.8 8.7M10.2 9.1L6.9 4.1"/>', // promienie w kolorze Claude (własny rysunek)
+    refresh: '<path d="M20 11.5a8 8 0 1 0-2.3 6.2M20 5v6.5h-6.5"/>',
     agent: '<rect x="3" y="4.5" width="18" height="15" rx="3"/><path d="m7.5 10 3 2.5-3 2.5M13 15h3.5"/>',
     shelf: '<path d="M3 13h5l1.5 2.5h5L16 13h5"/><path d="M5 13 7 5h10l2 8v6H5z"/>',
     clip: '<rect x="6" y="4" width="12" height="17" rx="2.5"/><path d="M9.5 4V3h5v1M9.5 10h5M9.5 14h5"/>',

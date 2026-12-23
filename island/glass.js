@@ -39,7 +39,7 @@ window.WyspaGL = (() => {
   precision highp float;
   uniform vec2 u_res; uniform float u_dpr;
   uniform vec2 u_pos; uniform vec2 u_size; uniform float u_r; uniform float u_ear; uniform float u_island;
-  uniform vec3 u_base; uniform float u_glass; uniform float u_blur; uniform float u_tint;
+  uniform vec3 u_base; uniform float u_solid; uniform float u_glass; uniform float u_blur; uniform float u_tint;
   uniform vec2 u_screen; uniform vec2 u_win; uniform sampler2D u_tex; uniform float u_hasTex; uniform vec2 u_texSize;
   uniform vec3 u_accent; uniform float u_time; uniform float u_open; uniform int u_fx; uniform float u_light; uniform float u_flip; uniform float u_soft; uniform float u_band; uniform float u_bandk;
   uniform vec4 u_b2; // druga kapsułka obok wyspy (bateria urządzeń): x, y, szer., wys.; szer. 0 = brak
@@ -56,8 +56,10 @@ window.WyspaGL = (() => {
     float e = min(u_ear, u_size.y * 0.5);
     if (e > 0.5) {
       float L = u_pos.x, R = u_pos.x + u_size.x;
-      float dl = max(sdBox(p - vec2(L - e * 0.5, e * 0.5), vec2(e * 0.5), 0.0), e - length(p - vec2(L - e, e)));
-      float dr = max(sdBox(p - vec2(R + e * 0.5, e * 0.5), vec2(e * 0.5), 0.0), e - length(p - vec2(R + e, e)));
+      // „uszy” zachodzą na korpus (k px): gdy tylko się stykały, wygładzanie krawędzi dawało na styku półprzezroczystą kreskę
+      float k = min(12.0, u_size.x * 0.25); vec2 hb = vec2(e + k, e) * 0.5;
+      float dl = max(sdBox(p - vec2(L - e + hb.x, hb.y), hb, 0.0), e - length(p - vec2(L - e, e)));
+      float dr = max(sdBox(p - vec2(R + e - hb.x, hb.y), hb, 0.0), e - length(p - vec2(R + e, e)));
       d = min(d, min(dl, dr));
     }
     return d;
@@ -215,6 +217,8 @@ window.WyspaGL = (() => {
     col += particles(pw);
     // szkło bez obrazu pulpitu: lekko przezroczyste i z mniejszym cieniem (przy notchu cień wyglądał jak poświata dookoła)
     float al = (u_glass > 0.5 && u_hasTex < 0.5) ? 0.88 : 1.0;
+    // karta z tłem albumu zakrywa szkło; wystające „uszy” i brzeg mają wtedy ten sam pełny kolor co ona
+    if (u_solid > 0.0) { float sk = u_solid * smoothstep(1.0, -0.5, shapeMain(p)); col = mix(col, u_base, sk); al = mix(al, 1.0, sk); }
     // Mac z notchem, wyspa zwinięta: pas na wysokości wycięcia czysta, nieprzezroczysta czerń (bez szkła, obwódki i koloru
     // albumu), żeby skrzydełka zlewały się z notchem. Przy otwieraniu czerń znika (u_bandk → 0) — otwarta karta, baner
     // i szkło mają swój kolor aż do górnej krawędzi
@@ -240,7 +244,7 @@ window.WyspaGL = (() => {
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     const a = gl.getAttribLocation(prog, 'a');
     gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
-    for (const n of ['u_merge', 'u_res', 'u_dpr', 'u_pos', 'u_size', 'u_r', 'u_ear', 'u_island', 'u_base', 'u_glass', 'u_blur', 'u_tint', 'u_screen', 'u_win', 'u_tex', 'u_hasTex', 'u_texSize', 'u_accent', 'u_time', 'u_open', 'u_fx', 'u_light', 'u_flip', 'u_soft', 'u_band', 'u_bandk', 'u_b2'])
+    for (const n of ['u_merge', 'u_res', 'u_dpr', 'u_pos', 'u_size', 'u_r', 'u_ear', 'u_island', 'u_base', 'u_solid', 'u_glass', 'u_blur', 'u_tint', 'u_screen', 'u_win', 'u_tex', 'u_hasTex', 'u_texSize', 'u_accent', 'u_time', 'u_open', 'u_fx', 'u_light', 'u_flip', 'u_soft', 'u_band', 'u_bandk', 'u_b2'])
       loc[n] = gl.getUniformLocation(prog, n);
     tex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -288,7 +292,7 @@ window.WyspaGL = (() => {
     gl.uniform1f(loc.u_r, st.r);
     gl.uniform1f(loc.u_ear, st.ear);
     gl.uniform1f(loc.u_island, st.island ? 1 : 0);
-    gl.uniform3fv(loc.u_base, st.base);
+    gl.uniform3fv(loc.u_base, st.base); gl.uniform1f(loc.u_solid, st.solid || 0);
     gl.uniform1f(loc.u_glass, st.glass ? 1 : 0);
     gl.uniform1f(loc.u_blur, st.blur);
     gl.uniform1f(loc.u_tint, st.tint);

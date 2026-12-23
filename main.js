@@ -1166,29 +1166,42 @@ helper.on('toast', t => {
 // ---------- limity Claude (karta Agenci) ----------
 // Tylko po włączeniu przez użytkownika (claudeUsage): token z logowania Claude Code na tym komputerze idzie wyłącznie
 // do serwera Anthropic, który go wydał; nic nie jest zapisywane ani wysyłane gdzie indziej.
-let claudeUsage = null, usageAt = 0;
-async function refreshClaudeUsage(force) {
-  if (!S().claudeUsage) { if (claudeUsage) { claudeUsage = null; send('ai-usage', null); } return; }
-  if (!force && claudeUsage && Date.now() - usageAt < 9 * 60e3) return send('ai-usage', claudeUsage);
-  usageAt = Date.now();
+const cu = require('./lib/claude-usage');
+let claudeUsage = null, usageAt = 0, cuBusy = false, cuRunAt = 0;
+// odpytuje serwer; zwraca wynik, 'login' (brak albo wygasłe logowanie) lub { error }
+async function askUsage() {
   let token = null;
   try { const c = JSON.parse(fs.readFileSync(path.join(os.homedir(), '.claude', '.credentials.json'), 'utf8')); token = c && c.claudeAiOauth && c.claudeAiOauth.accessToken; } catch {}
-  if (!token) { claudeUsage = { error: L('Zaloguj się w Claude Code (claude, potem /login).', 'Sign in to Claude Code (claude, then /login).') }; return send('ai-usage', claudeUsage); }
+  if (!token) return 'login'; // na Macu logowanie jest w pęku kluczy, do którego Aura nie zagląda
   try {
     const r = await net.fetch('https://api.anthropic.com/api/oauth/usage', { headers: { Authorization: `Bearer ${token}`, 'anthropic-beta': 'oauth-2025-04-20' } });
-    if (r.status === 401) claudeUsage = { error: L('Sesja Claude Code wygasła — uruchom claude, żeby ją odświeżyć.', 'The Claude Code session expired — run claude to refresh it.') };
-    else if (r.status === 429) { if (!claudeUsage || claudeUsage.error) claudeUsage = { error: L('Serwer prosi o chwilę przerwy — spróbuję za kilka minut.', 'The server asks for a short break — I’ll try again in a few minutes.') }; } // zostaw ostatni dobry wynik
-    else if (!r.ok) claudeUsage = { error: L(`Limity chwilowo niedostępne (${r.status}).`, `Limits temporarily unavailable (${r.status}).`) };
-    else {
-      const j = await r.json();
-      const pick = x => (x && x.utilization != null ? { pct: Math.round(x.utilization <= 1 ? x.utilization * 100 : x.utilization), reset: x.resets_at || null } : null);
-      claudeUsage = { five: pick(j.five_hour), week: pick(j.seven_day) };
+    if (r.status === 401) return 'login';
+    if (r.status === 429) return { error: L('Serwer prosi o chwilę przerwy — spróbuję za kilka minut.', 'The server asks for a short break — I’ll try again in a few minutes.') };
+    if (!r.ok) return { error: L(`Limity chwilowo niedostępne (${r.status}).`, `Limits temporarily unavailable (${r.status}).`) };
+    return cu.fromApi(await r.json());
+  } catch { return { error: L('Brak połączenia z serwerem.', 'No connection to the server.') }; }
+}
+async function refreshClaudeUsage(force) {
+  if (!S().claudeUsage) { if (claudeUsage) { claudeUsage = null; send('ai-usage', null); } return; }
+  if (cuBusy) return;
+  const age = Date.now() - usageAt; // serwer ogranicza częstotliwość pytań; po błędzie wolno spróbować szybciej
+  if (claudeUsage && age < (force ? 15e3 : claudeUsage.error ? 60e3 : 9 * 60e3)) return send('ai-usage', claudeUsage);
+  usageAt = Date.now(); cuBusy = true; send('ai-usage', { ...(claudeUsage || {}), busy: true });
+  try {
+    let u = await askUsage();
+    if (u === 'login') {
+      let r = null;
+      if (Date.now() - cuRunAt > (force ? 60e3 : 30 * 60e3)) { cuRunAt = Date.now(); r = await cu.runUsage(app.getPath('userData')); }
+      if (r && r.usage) u = r.usage; // Claude Code przy okazji odnowił logowanie
+      else if (!r && claudeUsage && !claudeUsage.error) u = claudeUsage; // ostatni dobry wynik do następnej próby
+      else u = { error: r && r.missing ? L('nie widzę Claude Code na tym komputerze.', 'Claude Code was not found on this computer.') : L('zaloguj się w Claude Code (claude, potem /login).', 'sign in to Claude Code (claude, then /login).') };
     }
-  } catch { claudeUsage = { error: L('Brak połączenia z serwerem.', 'No connection to the server.') }; }
-  send('ai-usage', claudeUsage);
+    if (!(u.error && claudeUsage && !claudeUsage.error)) claudeUsage = u; // chwilowy błąd nie kasuje ostatniego dobrego wyniku
+  } catch (e) { logError('limity Claude', e); } finally { cuBusy = false; }
+  send('ai-usage', S().claudeUsage ? claudeUsage : null);
 }
 setInterval(() => refreshClaudeUsage(), 10 * 60e3); // serwer ogranicza częstotliwość pytań
-ipcMain.on('ai-usage-refresh', () => refreshClaudeUsage());
+ipcMain.on('ai-usage-refresh', (_, force) => refreshClaudeUsage(force === true));
 
 // ---------- prośby agentów o zgodę (hook PermissionRequest): decyzja na wyspie ----------
 const asks = new Map(); // id -> { respond, timer }
