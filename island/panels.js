@@ -385,11 +385,13 @@ function renderAgents() {
     const tile = el('div', 'tile', I.svg(/claude/i.test(a.harness) ? 'claude' : 'agent')); if (/claude/i.test(a.harness)) { tile.style.background = '#d9775733'; tile.style.color = '#e8916f'; }
     row.append(tile);
     const t = el('div', 'txt'); t.append(txt('b', '', a.title || a.harness)); const sub = txt('span', '', ''); const s = txt('span', `state ${a.state}`, STATE_TXT[a.state] || a.state);
-    s.style.display = 'inline'; sub.append(s); sub.append(document.createTextNode(a.project ? ` · ${a.project}` : ` · ${a.harness}`)); t.append(sub); row.append(t);
+    s.style.display = 'inline'; sub.append(s); sub.append(document.createTextNode(a.project ? ` · ${a.harness === 'OpenBot' ? 'OpenBot · ' : ''}${a.project}` : ` · ${a.harness}`)); t.append(sub); row.append(t);
     row.append(txt('span', 'when mono', ago(a.since)));
+    if (a.harness === 'OpenBot') { row.style.cursor = 'pointer'; row.title = L('Otwórz OpenBot', 'Open OpenBot'); row.onclick = () => W.send('agent-open', a.id); }
     list.append(row);
     // ostatnie kroki agenta (czyta, edytuje, polecenie…), czekający na zgodę wyróżniony
-    const steps = (a.steps || []).slice(-5);
+    const steps = (a.steps || []).slice(a.harness === 'OpenBot' ? -3 : -5);
+    if (a.harness === 'OpenBot' && a.state === 'needs' && a.message) steps.push({ text: a.message, pending: true });
     if (steps.length) {
       const box = el('div', 'a-steps');
       for (const s of steps) {
@@ -411,10 +413,14 @@ function stepLabel(s) {
   let t = String(s.text || '');
   if (/^(Read|Edit|MultiEdit|Write|NotebookEdit)$/.test(s.tool)) t = t.split(/[\\/]/).pop(); // sama nazwa pliku (ścieżki z \ i /)
   if (s.tool === 'TodoWrite') t = '';
+  if (!s.tool && t) return t; // OpenBot: krok opisany całym zdaniem
   return t ? verb + ': ' + t : verb;
 }
 W.on('agents', () => renderAgents());
 $('#aSet').onclick = () => W.send('open-settings', 'agents');
+$('#aAskIn').addEventListener('focus', () => W.send('hold', true)); $('#aAskIn').addEventListener('blur', () => W.send('hold', false));
+$('#aAskMk').innerHTML = I.svg('claude'); $('#aAskGo').innerHTML = I.svg('up');
+$('#aAsk').onsubmit = e => { e.preventDefault(); W.send('claude-chat', $('#aAskIn').value); $('#aAskIn').value = ''; $('#aAskIn').blur(); W.send('close-island'); };
 
 // =============== PÓŁKA ===============
 let files = [];

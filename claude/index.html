@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'">
+  <title>Claude</title>
+  <link rel="stylesheet" href="../island/fonts.css">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; background: #141413; color: #f2f2f2; font: 650 13px "Manrope Variable", "Segoe UI", sans-serif; overflow: hidden; }
+    .bar { height: 40px; display: flex; align-items: center; gap: 4px; padding: 0 8px 0 14px; -webkit-app-region: drag; user-select: none; }
+    .mk { width: 17px; height: 17px; color: #d97757; margin-right: 5px; } b { flex: 1; }
+    button { -webkit-app-region: no-drag; height: 28px; min-width: 28px; padding: 0 7px; border: 0; border-radius: 9px; background: none; color: #b9b9b9; font: inherit; font-size: 12px; display: flex; gap: 6px; align-items: center; justify-content: center; cursor: pointer; }
+    button:hover { background: rgba(255,255,255,.1); color: #fff; } #close:hover { background: #e81123; }
+    svg { width: 15px; height: 15px; } .mk svg { width: 17px; height: 17px; }
+  </style>
+</head>
+<body>
+  <div class="bar"><span class="mk" id="mk"></span><b>Claude</b><button id="new"></button><button id="ext"></button><button id="close"></button></div>
+  <script src="../island/lang.js"></script><script src="../island/icons.js"></script><script src="chat.js"></script>
+</body>
+</html>

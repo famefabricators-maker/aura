@@ -9,7 +9,7 @@ const SEND = ['dock-eaten', 'whatsnew-seen', 'media-app', 'appvol-get', 'app-vol
   'brightness', 'power-mode', 'radio', 'audio-devices', 'audio-set','controls-refresh', 'open-uri', 'clip-copy', 'clip-drag', 'clip-pin', 'clip-remove', 'clips-clear',
   'file-open', 'file-show', 'file-drag', 'airdrop', 'phone-stop', 'notice-remove', 'notices-clear', 'notice-open', 'reminder-answer',
   'screenshot', 'snip', 'rec-chunk', 'rec-stop', 'launch', 'stats-on', 'weather-refresh', 'notes-set', 'rects', 'hold',
-  'close-island', 'pin-open', 'web-open', 'web-pins', 'web-cmd',
+  'close-island', 'pin-open', 'claude-chat', 'claude-cmd', 'agent-open', 'web-open', 'web-pins', 'web-cmd',
   'chat-pin', 'chat-toggle', 'deck-stop', 'deck-forget', 'deck-reset', 'deck-answer', 'open-author', 'update-answer', 'dock-hover', 'dock-click', 'dock-menu', 'dock-key', 'focus-state', 'dock-tray', 'dock-tray-menu', 'dock-width', 'dock-np', 'file-menu', 'widgets-menu', 'agent-answer', 'ai-usage-refresh', 'search-open', 'search-end', 'search-run', 'report-issue', 'stage-toggle', 'stage-ready', 'stage-covered', 'stage-closed', 'view-ready', 'view-frame', 'view-failed', 'deck-screen-answer', 'deck-screen-stop', 'deck-screen-revoke'];
 const ON = ['stage', 'view', 'deck-view', 'deck-screen', 'economy', 'search', 'wake', 'asleep', 'appvol', 'open', 'settings', 'screen', 'media', 'thumb', 'vol', 'mic', 'hud', 'inuse', 'bright', 'power', 'radios', 'devices',
   'clips', 'files', 'phone', 'notices', 'banner', 'agents', 'reminders', 'reminder-fire', 'stats', 'weather', 'lyrics',

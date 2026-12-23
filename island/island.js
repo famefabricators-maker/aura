@@ -9,7 +9,7 @@ if (PREVIEW) document.documentElement.classList.add('preview');
 const $ = s => document.querySelector(s), $$ = s => Array.from(document.querySelectorAll(s));
 const isl = $('#isl');
 
-const TAB_H = { music: 162, web: 214, deck: 206, notices: 238, agents: 268, shelf: 178, clips: 210, widgets: 262, reminders: 268, search: 268, controls: 244, launcher: 168, call: 176, airdrop: 176 };
+const TAB_H = { music: 162, web: 214, deck: 206, notices: 238, agents: 306, shelf: 178, clips: 210, widgets: 262, reminders: 268, search: 268, controls: 244, launcher: 168, call: 176, airdrop: 176 };
 // widżety: własny układ (Ustawienia albo prawy przycisk na widżecie); karta rośnie o kolejne rzędy
 const WIDGETS_DEFAULT = ['today', 'focus', 'weather', 'stats'];
 const WIDE_W = new Set(['brief', 'agenda']); // widżety na całą szerokość karty

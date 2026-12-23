@@ -204,7 +204,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 11px;
 
 /* agenci */
 /* karta Agenci bez pracujących agentów: promienisty stworek w kolorze Claude, mruga i lekko oddycha */
-.a-pet { width: 74px; height: 74px; margin-bottom: 6px; color: #d97757; }
+.a-pet { width: 62px; height: 62px; margin-bottom: 6px; color: #d97757; }
 .a-pet svg { width: 100%; height: 100%; overflow: visible; }
 .a-pet .rays { transform-origin: 32px 32px; } .a-pet .eyes { transform-origin: 32px 32px; }
 #card.on #agents.on .a-pet .rays { animation: petRays 9s ease-in-out infinite; } #card.on #agents.on .a-pet .eyes { animation: petBlink 5.2s infinite; }
@@ -547,6 +547,10 @@ body.reduce .layer, body.reduce section { transition: opacity .1s linear !import
 /* limity Claude na karcie Agenci */
 .a-usage { display: flex; gap: 10px; padding: 2px 2px 8px; font-size: 11px; color: var(--dim); }
 .a-usage:empty { display: none; }
+.a-ask { flex: none; display: flex; align-items: center; gap: 8px; height: 34px; margin-top: 6px; padding: 0 4px 0 11px; border-radius: 12px; background: var(--row); border: 1px solid var(--line); }
+.a-ask:focus-within { border-color: #d97757; } .a-ask .mk { color: #d97757; display: grid; } .a-ask .mk .i { width: 15px; height: 15px; }
+.a-ask input { flex: 1; min-width: 0; background: none; border: 0; outline: none; font-size: 12.5px; -webkit-user-select: text; user-select: text; } .a-ask input::placeholder { color: var(--dim); }
+.a-ask button { width: 26px; height: 26px; border-radius: 9px; display: grid; place-items: center; color: var(--dim); } .a-ask button:hover { background: var(--row-hi); color: var(--fg); } .a-ask button .i { width: 14px; height: 14px; }
 .a-usage .u { flex: 1; display: flex; flex-direction: column; gap: 4px; }
 .a-usage .hd { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .a-usage .u b { color: var(--fg); font-weight: 650; }

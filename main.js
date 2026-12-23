@@ -341,6 +341,7 @@ function applySettings(patch) {
   if (k.includes('edge') && helper.setEdge) helper.setEdge(S().edge === 'bottom');
   if (k.includes('downloads')) configureDownloads();
   if (k.includes('claudeUsage')) refreshClaudeUsage(true);
+  if (k.includes('openbotAgents') || k.includes('agentsEnabled')) configureOpenbot();
   if (k.includes('appNotifications')) configureToasts();
   if (k.includes('lyrics')) { lyricsKey = ''; if (S().lyrics) onTrack(sys.media); else send('lyrics', null); } // włączone w trakcie utworu: tekst od razu
   if (k.some(x => ['hudVolume', 'hudBrightness', 'macHudKeys'].includes(x))) { configureMacKeys(); configureWinKeys(); }
@@ -466,6 +467,7 @@ const HOTKEY_ACTIONS = {
   snip: () => snip(),
   record: () => send('record-toggle'),
   chat: () => toggleChatWindow(),
+  claude: () => claudeChat.toggle(),
   obsRecord: () => obs.toggleRecord(),
   obsStream: () => obs.toggleStream(),
 };
@@ -1133,22 +1135,31 @@ ipcMain.on('notice-open', (_, id) => {
 const agents = new Map();
 function agentsOut() { return [...agents.values()].sort((a, b) => b.since - a.since); }
 endpoint.on('notify', d => addNotice({ kind: 'script', title: d.title, body: d.body }));
-endpoint.on('agent', d => {
-  if (!S().agentsEnabled) return;
+endpoint.on('agent', d => onAgent(d));
+// OpenBot (lib/openbot.js): agenci tej aplikacji działający na Claude, tylko po włączeniu
+const openbot = new (require('./lib/openbot').OpenBot)();
+openbot.on('agent', d => onAgent(d));
+const configureOpenbot = () => { if (S().openbotAgents && S().agentsEnabled) openbot.start(); else openbot.stop(); };
+app.whenReady().then(() => setTimeout(configureOpenbot, 4000));
+const OPENBOT_EXE = IS_MAC ? '/Applications/OpenBot.app' : path.join(process.env.LOCALAPPDATA || '', 'Programs', 'openbot', 'OpenBot.exe');
+ipcMain.on('agent-open', (_, id) => { const a = agents.get(String(id)); if (a && a.harness === 'OpenBot' && fs.existsSync(OPENBOT_EXE)) shell.openPath(OPENBOT_EXE); });
+function onAgent(d) {
+  if (!S().agentsEnabled && d.state !== 'end') return;
+  if (S().openbotAgents && d.harness === 'Claude Code' && require('./lib/openbot').AGENT.test(d.project || '')) return; // ta sama praca przychodzi już z OpenBota
   const id = String(d.session || 'agent');
   if (d.state === 'end') { agents.delete(id); for (const k of alwaysAllow) if (k.startsWith(id + '|')) alwaysAllow.delete(k); send('agents', agentsOut()); return; }
   const prev = agents.get(id) || {};
   // kroki agenta: nowe polecenie od użytkownika zaczyna listę od nowa, każde użyte narzędzie dopisuje krok (ostatnie 12)
   let steps = d.title && d.title !== prev.title ? [] : (prev.steps || []);
-  if (d.step && d.step.tool) steps = [...steps.filter(s => !(s.pending && s.tool === d.step.tool)), { tool: String(d.step.tool).slice(0, 30), text: String(d.step.summary || '').slice(0, 140), ok: true }].slice(-12);
-  const a = { id, harness: d.harness || prev.harness || 'Agent', project: d.project || prev.project || '', title: d.title || prev.title || '', state: d.state || 'working', message: d.message || prev.message || '', since: prev.state === (d.state || 'working') ? prev.since : Date.now(), steps };
+  if (d.step && (d.step.tool || d.step.summary)) steps = [...steps.filter(s => !(s.pending && s.tool === d.step.tool)), { tool: String(d.step.tool).slice(0, 30), text: String(d.step.summary || '').slice(0, 140), ok: true }].slice(-12);
+  const a = { id, harness: d.harness || prev.harness || 'Agent', project: d.project || prev.project || '', title: d.title || prev.title || '', state: d.state || 'working', message: d.message !== undefined && d.harness === 'OpenBot' ? d.message : d.message || prev.message || '', since: prev.state === (d.state || 'working') ? prev.since : Date.now(), steps };
   agents.set(id, a);
   send('agents', agentsOut());
   const where = a.project ? ` · ${a.project}` : '';
   if (a.state === 'needs' && prev.state !== 'needs') addNotice({ kind: 'agent', title: L(`${a.harness} czeka na Ciebie${where}`, `${a.harness} is waiting for you${where}`), body: a.message || a.title });
   // Codex zgłasza tylko koniec tury (bez „pracuje”), więc dla niego komunikat od razu
-  if (a.state === 'done' && (prev.state === 'working' || a.harness === 'Codex') && S().agentsNotifyDone) addNotice({ kind: 'agent', title: L(`${a.harness} skończył${where}`, `${a.harness} finished${where}`), body: a.message || a.title });
-});
+  if (a.state === 'done' && (prev.state === 'working' || a.harness === 'Codex') && S().agentsNotifyDone) addNotice({ kind: 'agent', title: d.failed ? L(`${a.harness}: nie udało się${where}`, `${a.harness}: failed${where}`) : L(`${a.harness} skończył${where}`, `${a.harness} finished${where}`), body: a.message || a.title });
+}
 
 // ---------- powiadomienia innych aplikacji (WhatsApp, Discord…) na wyspie ----------
 // Opcja do włączenia (appNotifications). Pomocnik czyta je systemowym odbiornikiem powiadomień Windows; nic nie wychodzi z komputera.
@@ -1826,6 +1837,15 @@ ipcMain.handle('update-check', () => updates.check(true));
 ipcMain.on('update-answer', (_, a) => {
   alertActive = false; applyVisibility();
   if (a === 'install') updates.install(); else if (a === 'update') updates.updateNow(); else if (a === 'open') updates.openPage(); else updates.later();
+});
+
+// ---------- czat z Claude przy wyspie (claude.ai na logowaniu użytkownika) ----------
+const claudeChat = new (require('./lib/claude-chat').ClaudeChat)({ root: __dirname, icon: path.join(__dirname, 'icon.ico'), quitting: () => quitting,
+  anchor: () => ({ b: island.getBounds(), bottom: S().edge === 'bottom' }), bounds: () => store.data.claudeBounds, saveBounds: b => { store.data.claudeBounds = b; store.saveData(); } });
+ipcMain.on('claude-chat', (_, text) => claudeChat.show(typeof text === 'string' ? text : ''));
+ipcMain.on('claude-cmd', (e, cmd) => {
+  if (!claudeChat.open || e.sender !== claudeChat.win.webContents) return;
+  if (cmd === 'close') claudeChat.hide(); else if (cmd === 'new') claudeChat.fresh(); else if (cmd === 'ext') shell.openExternal(claudeChat.last);
 });
 
 // ---------- mała przeglądarka pod wyspą (karta Web) ----------
