@@ -81,6 +81,14 @@ function callSince() { // najwcześniejszy start mikrofonu wśród aplikacji do 
   const t = callApps().map(a => (st.captureSince || {})[a]).filter(x => x > 0);
   return t.length ? Math.min(...t) : (st.callStart || Date.now());
 }
+// agent, o którym mówi wyspa: najpierw ten, który czeka na odpowiedź
+function activeAgent() { return st.agents.find(a => a.state === 'needs') || st.agents.find(a => a.state === 'working'); }
+// ikona tego, kto pracuje: program (OpenBot), znak Claude, a dla pozostałych znak terminala
+function agentIcon(box, a) {
+  if (box.id === 'pIcon') box.classList.toggle('claude', !!a && !a.icon && /claude/i.test(a.harness));
+  if (a && a.icon) { if (!box.firstElementChild || box.firstElementChild.src !== a.icon) { const i = document.createElement('img'); i.src = a.icon; i.alt = ''; box.replaceChildren(i); } }
+  else box.innerHTML = I.svg(a && /claude/i.test(a.harness) ? 'claude' : 'agent');
+}
 function agentWorking() { return st.agents.some(a => a.state === 'working' || a.state === 'needs'); }
 
 // ---------- macOS z fabrycznym notchem: Aura otacza wycięcie ----------
@@ -346,9 +354,9 @@ function renderPill() {
   // tytuł po zmianie utworu budujemy raz (nie przy każdym odświeżeniu), żeby przewijanie się nie restartowało
   const tKey = showTitle() ? (st.media.title || '') + '\u0001' + (st.media.artist || '') : '';
   const keepTitle = tKey && text.dataset.key === tKey && text.querySelector('.pt-run');
-  art.removeAttribute('src'); icon.innerHTML = ''; if (!keepTitle) { text.textContent = ''; text.dataset.key = ''; text.classList.remove('run'); } text.classList.remove('lyric'); time.textContent = ''; time.className = 'mono';
+  art.removeAttribute('src'); icon.innerHTML = ''; icon.classList.remove('claude'); if (!keepTitle) { text.textContent = ''; text.dataset.key = ''; text.classList.remove('run'); } text.classList.remove('lyric'); time.textContent = ''; time.className = 'mono';
   if (play) { if (st.thumb) art.src = st.thumb; else icon.innerHTML = I.svg('music'); }
-  else if (agentWorking()) icon.innerHTML = I.svg('agent');
+  else if (agentWorking()) agentIcon(icon, activeAgent());
   if (showTitle()) { if (!keepTitle) buildPillTitle(text, tKey); }
   else if (showLyric()) { text.textContent = st.lyricLine; text.classList.add('lyric'); }
   if (obsLive()) {
@@ -363,7 +371,7 @@ function renderPill() {
   }
   else if (st.focus.running || (st.focus.total && st.focus.left > 0)) time.textContent = fmt(st.focus.left);
   else if (callActive()) { time.textContent = fmt((Date.now() - callSince()) / 1000); time.classList.add('call'); }
-  else if (agentWorking() && !play) { const a = st.agents.find(x => x.state === 'needs') || st.agents[0]; text.textContent = a.state === 'needs' ? L('Czeka na Ciebie', 'Waiting for you') : L('Pracuje…', 'Working…'); }
+  else if (agentWorking() && !play) { const a = activeAgent(); text.textContent = a.state === 'needs' ? L('Czeka na Ciebie', 'Waiting for you') : L('Pracuje…', 'Working…'); }
   if (!hasLive() && st.S.idleShows !== 'none') {
     const d = new Date();
     if (st.S.idleShows === 'clock') text.textContent = d.toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit', hour12: st.S.timeFormat === '12' });
@@ -371,6 +379,7 @@ function renderPill() {
     if (st.S.idleShows === 'weather' && st.weather && !st.weather.error) text.textContent = `${st.weather.temp}° ${st.weather.text}`;
     if (st.S.idleShows === 'event') { const e = (st.calendar || []).find(x => x.end > Date.now()); text.textContent = e ? L(`${e.start > Date.now() ? new Date(e.start).toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit' }) : 'teraz'} ${e.title}`, `${e.start > Date.now() ? new Date(e.start).toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit' }) : 'now'} ${e.title}`) : L('Brak wydarzeń', 'No events'); }
   }
+  $('#pet').classList.toggle('bot', st.S.idlePet === 'bot');
   $('#pet').classList.toggle('on', !hasLive() && st.S.idleShows === 'pet');
   // Mac z notchem: środek pigułki jest pod wycięciem — w spoczynku zwierzak idzie do lewego skrzydełka, tekst do prawego
   // (z ikoną po lewej); poza spoczynkiem wszystko wraca na środek

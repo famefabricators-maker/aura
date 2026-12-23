@@ -382,7 +382,7 @@ function renderAgents() {
   const list = $('#aList'); list.textContent = '';
   for (const a of st.agents) {
     const row = el('div', 'row');
-    const tile = el('div', 'tile', I.svg(/claude/i.test(a.harness) ? 'claude' : 'agent')); if (/claude/i.test(a.harness)) { tile.style.background = '#d9775733'; tile.style.color = '#e8916f'; }
+    const tile = el('div', 'tile' + (a.icon ? ' pic' : '')); agentIcon(tile, a); if (/claude/i.test(a.harness)) { tile.style.background = '#d9775733'; tile.style.color = '#e8916f'; }
     row.append(tile);
     const t = el('div', 'txt'); t.append(txt('b', '', a.title || a.harness)); const sub = txt('span', '', ''); const s = txt('span', `state ${a.state}`, STATE_TXT[a.state] || a.state);
     s.style.display = 'inline'; sub.append(s); sub.append(document.createTextNode(a.project ? ` · ${a.harness === 'OpenBot' ? 'OpenBot · ' : ''}${a.project}` : ` · ${a.harness}`)); t.append(sub); row.append(t);
@@ -1016,25 +1016,25 @@ const RABBIT = {
   blink: '0000000101000|0000000101000|0000000101000|0000000111000|0000001111100|0000011111100|0000111111000|0001111111000|0001111111000',
   sleep: '0000000000000|0000000000000|0000000000000|0000000000000|0000000001100|0000000111111|0011111111110|0111111111110|0011111111100',
 };
-// Robocik: własna pomarańczowa postać Aury (antena, oczy-okienka, krótkie nóżki)
+// Robocik na wzór Claw'd (maskotka Claude Code): szerokie ciało, rączki po bokach, cztery nóżki; 2 = czarne oko
 const BOT = {
-  color: '#e8834a',
-  walk1: '0000001000000|0000001000000|0001111111000|0011011101100|0011111111100|0011111111100|0001111111000|0001000001000|0010000000100',
-  walk2: '0000001000000|0000001000000|0001111111000|0011011101100|0011111111100|0011111111100|0001111111000|0000100010000|0000100010000',
-  sit: '0000000000000|0000001000000|0001111111000|0011011101100|0011111111100|0011111111100|0001111111000|0001111111000|0011111111100',
-  blink: '0000000000000|0000001000000|0001111111000|0011111111100|0011111111100|0011111111100|0001111111000|0001111111000|0011111111100',
-  sleep: '0000000000000|0000000000000|0000000000000|0000000000000|0000000000100|0001111111100|0011111111110|0011111111110|0001111111100',
+  color: '#d97757',
+  walk1: '0000000000000|0011111111000|0012111121000|1111111111110|1111111111110|0011111111000|0011111111000|0010100101000|0010000001000',
+  walk2: '0000000000000|0011111111000|0012111121000|1111111111110|1111111111110|0011111111000|0011111111000|0010100101000|0000100100000',
+  sit: '0000000000000|0011111111000|0012111121000|1111111111110|1111111111110|0011111111000|0011111111000|0010100101000|0010100101000',
+  blink: '0000000000000|0011111111000|0011111111000|1111111111110|1111111111110|0011111111000|0011111111000|0010100101000|0010100101000',
+  sleep: '0000000000000|0000000000000|0000000000000|0011111111000|0011111111000|1111111111110|1111111111110|0011111111000|0011111111000',
 };
 function catSvg(frame, flip) {
   const set = st.S.idlePet === 'dog' ? DOG : st.S.idlePet === 'rabbit' ? RABBIT : st.S.idlePet === 'bot' ? BOT : CAT;
   const rows = set[frame].split('|'); let r = '';
-  rows.forEach((row, y) => [...row].forEach((c, x) => { if (c === '1') r += `<rect x="${x}" y="${y}" width="1.02" height="1.02"/>`; }));
-  return `<svg viewBox="0 0 13 9" fill="currentColor" style="${flip ? 'transform:scaleX(-1)' : ''};color:${set.color || 'var(--fg)'}" shape-rendering="crispEdges">${r}</svg>`;
+  rows.forEach((row, y) => [...row].forEach((c, x) => { if (c !== '0') r += `<rect x="${x}" y="${y}" width="1.02" height="1.02"${c === '2' ? ' fill="#000"' : ''}/>`; }));
+  return `<svg viewBox="0 0 13 9" fill="currentColor" style="${flip && set !== BOT ? 'transform:scaleX(-1)' : ''};color:${set.color || 'var(--fg)'}" shape-rendering="crispEdges">${r}</svg>`;
 }
 const pet = { x: 10, dir: 1, mode: 'walk', t: 0, idle: 0 };
 setInterval(() => {
   const p = $('#pet'); if (!p.classList.contains('on')) return;
-  const maxX = Math.max(0, p.parentElement.clientWidth - 22);
+  const maxX = Math.max(0, p.parentElement.clientWidth - (st.S.idlePet === 'bot' ? 26 : 22));
   pet.t++;
   if (pet.mode === 'walk') {
     pet.x += pet.dir * 1.2;

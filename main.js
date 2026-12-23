@@ -1142,7 +1142,7 @@ ipcMain.on('notice-open', (_, id) => {
 
 // ---------- skrypty i agenci AI (127.0.0.1) ----------
 const agents = new Map();
-function agentsOut() { return [...agents.values()].sort((a, b) => b.since - a.since); }
+function agentsOut() { return [...agents.values()].sort((a, b) => b.since - a.since).map(a => (a.harness === 'OpenBot' ? { ...a, icon: noticeIcons().openbot } : a)); }
 endpoint.on('notify', d => addNotice({ kind: 'script', title: d.title, body: d.body }));
 endpoint.on('agent', d => onAgent(d));
 // OpenBot (lib/openbot.js): agenci tej aplikacji działający na Claude, tylko po włączeniu
