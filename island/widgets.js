@@ -162,7 +162,7 @@ W.on('ai-usage', u => {
   const rf = el('button', 'rf' + (u.busy ? ' busy' : ''), I.svg('refresh')); rf.title = L('Odśwież limity', 'Refresh limits'); rf.onclick = () => W.send('ai-usage-refresh', true);
   const fresh = !u.error && !u.five && !u.week;
   if (u.error || fresh) { box.append(txt('span', 'err', fresh ? (u.busy ? L('Sprawdzam limity Claude…', 'Checking Claude limits…') : L('Limity Claude: brak danych.', 'Claude limits: no data.')) : L('Limity Claude: ', 'Claude limits: ') + u.error), rf); return; }
-  for (const [label, x] of [['5 godzin', u.five], [L('Tydzień', 'Week'), u.week]]) {
+  for (const [label, x] of [[L('5 godzin', '5 hours'), u.five], [L('Tydzień', 'Week'), u.week]]) {
     if (!x) continue;
     const c = el('div', 'u'); const head = el('div', 'hd'); if (x.reset) head.title = L('Limit odnowi się: ', 'Limit resets: ') + resetText(x.reset).replace('reset ', ''); head.append(txt('b', '', `${label}: ${x.pct}%`), document.createTextNode(x.reset ? ` · ${resetText(x.reset).replace('reset ', '↻ ')}` : ''));
     const bar = el('div', 'bar'); const fill = el('i', x.pct >= 80 ? 'hi' : ''); fill.style.width = Math.min(100, x.pct) + '%'; bar.append(fill);

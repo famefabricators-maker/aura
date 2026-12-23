@@ -362,7 +362,7 @@ function renderNotices() {
   }
   $('#nEmpty').classList.toggle('on', !st.notices.length);
   list.style.display = st.notices.length ? '' : 'none';
-  $('#nCount').textContent = st.notices.length ? `Powiadomienia: ${st.notices.length}` : '';
+  $('#nCount').textContent = st.notices.length ? L(`Powiadomienia: ${st.notices.length}`, `Notifications: ${st.notices.length}`) : '';
   $('#nClear').style.display = st.notices.length ? '' : 'none';
 }
 W.on('notices', n => { st.notices = n || []; renderNotices(); });
@@ -405,7 +405,7 @@ function renderAgents() {
   $('#aEmpty').classList.toggle('on', !st.agents.length);
   list.style.display = st.agents.length ? '' : 'none';
   const n = st.agents.filter(a => a.state === 'needs').length, w = st.agents.filter(a => a.state === 'working').length;
-  $('#aCount').textContent = st.agents.length ? `Czeka: ${n} · pracuje: ${w}` : '';
+  $('#aCount').textContent = st.agents.length ? L(`Czeka: ${n} · pracuje: ${w}`, `Waiting: ${n} · working: ${w}`) : '';
 }
 const STEP_VERB = { Bash: L('Polecenie', 'Command'), PowerShell: L('Polecenie', 'Command'), Read: L('Czyta', 'Reading'), Edit: L('Edytuje', 'Editing'), MultiEdit: L('Edytuje', 'Editing'), Write: L('Zapisuje', 'Writing'), NotebookEdit: L('Edytuje', 'Editing'), Grep: L('Szuka', 'Searching'), Glob: L('Szuka plików', 'Finding files'), WebFetch: L('Pobiera stronę', 'Fetching a page'), WebSearch: L('Szuka w sieci', 'Searching the web'), Task: L('Zleca zadanie', 'Delegating a task'), Agent: L('Zleca zadanie', 'Delegating a task'), TodoWrite: L('Aktualizuje plan', 'Updating the plan') };
 function stepLabel(s) {
@@ -656,7 +656,7 @@ function renderWeather() {
   if (!w) { box.append(txt('small', '', L('Pobieram pogodę…', 'Getting the weather…'))); return; }
   if (w.error) { box.append(txt('small', '', L('Pogoda niedostępna. Ustaw miejsce w Ustawieniach → Widżety.', 'Weather unavailable. Set a place in Settings → Widgets.'))); return; }
   const top = el('div', 'wt'); top.append(txt('div', 'tmp', `${w.temp}°`)); top.append(el('span', 'wi', I.svg(WICON(w.code)))); box.append(top);
-  box.append(txt('small', '', `${w.text}\nMaks. ${w.max}° · Min. ${w.min}°${w.place ? ' · ' + w.place : ''}`));
+  box.append(txt('small', '', `${w.text}\n${L('Maks.', 'High')} ${w.max}° · ${L('Min.', 'Low')} ${w.min}°${w.place ? ' · ' + w.place : ''}`));
   box.lastChild.style.whiteSpace = 'pre-line';
 }
 W.on('weather', w => { st.weather = w; renderWeather(); });

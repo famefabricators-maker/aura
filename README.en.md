@@ -1,8 +1,5 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="brand/aura-logo-horizontal-color-dark.svg">
-    <img src="brand/aura-logo-horizontal-color-light.svg" alt="Aura" width="300">
-  </picture>
+  <img src="screenshots/en/hero.webp" alt="Aura: the letter A from the logo with a playing music island as its crossbar" width="100%">
 </p>
 
 # Aura
@@ -17,33 +14,26 @@ Windows 10/11 and macOS (Electron). The app speaks **English and Polish**: it fo
 
 ## Screenshots
 
-### Windows
+<img src="screenshots/en/telewizor.webp" alt="TV mode: song words in the middle of the screen, the queue on the left, Spotify playlists on the right" width="100%">
 
-![Aura on Windows: the island at the top of the screen while music plays](screenshots/win-muzyka.jpg)
-
-![Island shapes on Windows: at rest, music, volume, notification](screenshots/win-zblizenie.jpg)
+<img src="screenshots/en/muzyka.webp" alt="Music card with live lyrics" width="100%">
 
 <table>
   <tr>
-    <td><img src="screenshots/win-karta.jpg" alt="Music card on Windows"></td>
-    <td><img src="screenshots/win-widzety.jpg" alt="Widgets on Windows"></td>
+    <td width="50%"><img src="screenshots/en/pliki.webp" alt="File shelf with a “Send to phone” button"></td>
+    <td width="50%"><img src="screenshots/en/widzety.webp" alt="Widgets: calendar, focus timer, weather and system load"></td>
   </tr>
-</table>
-
-### macOS (MacBooks with a notch)
-
-![Aura on a MacBook: cover and visualiser on both sides of the notch](screenshots/mac-muzyka.jpg)
-
-![Close-up of the notch: at rest, music, notification, card](screenshots/mac-zblizenie.jpg)
-
-<table>
   <tr>
-    <td><img src="screenshots/mac-karta.jpg" alt="Music card under the notch"></td>
-    <td><img src="screenshots/mac-widzety.jpg" alt="Widgets under the notch"></td>
+    <td width="50%"><img src="screenshots/en/powiadomienia.webp" alt="Notifications with app icons"></td>
+    <td width="50%"><img src="screenshots/en/agenci.webp" alt="AI agents: Claude Code at work and a field to message Claude"></td>
   </tr>
 </table>
 
-*Screenshots of the real app with sample data, placed in a device frame. The screenshots show the Polish interface.*
+<img src="screenshots/en/pasek.webp" alt="Aura’s taskbar at the bottom of the screen" width="100%">
+
+<img src="screenshots/en/mac.webp" alt="Aura on a MacBook: cover and visualiser on both sides of the notch" width="100%">
+
+*The pictures show the real Aura 2.2 interface with sample data. The backdrop is graphic, and the MacBook notch layout was recreated on Windows.*
 
 ## Download
 
@@ -78,6 +68,7 @@ On macOS these work: music (Spotify and Apple Music), volume and microphone, she
 ## Features
 
 - **Music** — cover and app icon (Spotify, browsers, VLC…), controls, smooth seeking, volume, a visualiser that reacts to the sound, song lyrics (optional, LRCLIB). Click the cover to open the app the music is playing from.
+- **TV mode** — music on the whole screen in the cover’s colours, song words in many styles and, once Spotify (Premium) is connected, your queue and playlists. Turn it on with the button in the Music card or Ctrl+Alt+V.
 - **Glass** — blur and light bending at the edges, adjustable with a slider; also black, graphite, white and animated themes (Mountains, Night, Amber). The settings window uses the same glass.
 - **Popups (HUD)** — volume, brightness, Caps Lock / Num Lock, microphone, headphone switch, power, colour under the cursor.
 - **Device battery** (Windows) — mouse and headset battery in a capsule next to the island (Bluetooth and SteelSeries on a USB receiver), red ring from 20%, charging indicator.

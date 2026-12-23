@@ -1,8 +1,5 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="brand/aura-logo-horizontal-color-dark.svg">
-    <img src="brand/aura-logo-horizontal-color-light.svg" alt="Aura" width="300">
-  </picture>
+  <img src="screenshots/pl/hero.webp" alt="Aura: litera A z logo, której poprzeczką jest wyspa z grającą muzyką" width="100%">
 </p>
 
 # Aura
@@ -19,33 +16,26 @@ Aplikacja jest po polsku i po angielsku: domyślnie w języku systemu, zmienisz 
 
 ## Jak to wygląda
 
-### Windows
+<img src="screenshots/pl/telewizor.webp" alt="Tryb telewizora: słowa piosenki na środku ekranu, z lewej kolejka, z prawej playlisty Spotify" width="100%">
 
-![Aura na Windowsie: wyspa u góry ekranu, gdy gra muzyka](screenshots/win-muzyka.jpg)
-
-![Kształty wyspy na Windowsie: spoczynek, muzyka, głośność, powiadomienie](screenshots/win-zblizenie.jpg)
+<img src="screenshots/pl/muzyka.webp" alt="Karta muzyki z tekstem piosenki na żywo" width="100%">
 
 <table>
   <tr>
-    <td><img src="screenshots/win-karta.jpg" alt="Karta z muzyką na Windowsie"></td>
-    <td><img src="screenshots/win-widzety.jpg" alt="Widżety na Windowsie"></td>
+    <td width="50%"><img src="screenshots/pl/pliki.webp" alt="Półka na pliki z przyciskiem „Wyślij na telefon”"></td>
+    <td width="50%"><img src="screenshots/pl/widzety.webp" alt="Widżety: kalendarz, minutnik, pogoda i obciążenie komputera"></td>
   </tr>
-</table>
-
-### macOS (MacBooki z notchem)
-
-![Aura na MacBooku: okładka i wizualizer po bokach fabrycznego notcha](screenshots/mac-muzyka.jpg)
-
-![Zbliżenie na notch: spoczynek, muzyka, powiadomienie, karta](screenshots/mac-zblizenie.jpg)
-
-<table>
   <tr>
-    <td><img src="screenshots/mac-karta.jpg" alt="Karta z muzyką pod notchem"></td>
-    <td><img src="screenshots/mac-widzety.jpg" alt="Widżety pod notchem"></td>
+    <td width="50%"><img src="screenshots/pl/powiadomienia.webp" alt="Powiadomienia z ikonami aplikacji"></td>
+    <td width="50%"><img src="screenshots/pl/agenci.webp" alt="Agenci AI: praca Claude Code i pole do pisania z Claude"></td>
   </tr>
 </table>
 
-*Zrzuty prawdziwej aplikacji na przykładowych danych, wstawione w obraz urządzenia. Na Macu układ przy notchu odtworzono na Windowsie w trybie podglądu.*
+<img src="screenshots/pl/pasek.webp" alt="Pasek zadań Aury na dole ekranu" width="100%">
+
+<img src="screenshots/pl/mac.webp" alt="Aura na MacBooku: okładka i wizualizer po bokach notcha" width="100%">
+
+*Zdjęcia pokazują prawdziwy interfejs Aury 2.2 na przykładowych danych. Tło jest graficzne, a układ przy notchu MacBooka odtworzono na Windowsie.*
 
 ## Pobieranie
 
@@ -75,6 +65,7 @@ Na macOS działają: muzyka (Spotify i Apple Music), głośność i mikrofon, p�
 ## Co potrafi
 
 - **Muzyka** — okładka i ikona aplikacji (Spotify, przeglądarki, VLC…), sterowanie, płynne przewijanie, głośność, wizualizator reagujący na dźwięk, teksty piosenek (opcjonalnie, LRCLIB).
+- **Tryb telewizora** — muzyka na cały ekran w kolorach okładki, słowa piosenki w wielu stylach, a po połączeniu Spotify (Premium) także kolejka i playlisty. Włącza go przycisk w karcie Muzyka albo Ctrl+Alt+V.
 - **Szkło** — rozmycie i załamanie światła na krawędziach, regulowane suwakiem; do wyboru też czarne, grafitowe, białe i motywy z animacją (Tatry, Noc, Bursztyn). Okno ustawień ma to samo szkło.
 - **Komunikaty (HUD)** — głośność, jasność, Caps Lock / Num Lock, mikrofon, zmiana słuchawek, zasilanie, kolor spod kursora.
 - **Półka** — upuść pliki na wyspę i przeciągaj je dalej; wysyłanie na telefon kodem QR (w obie strony, ta sama sieć Wi-Fi).
