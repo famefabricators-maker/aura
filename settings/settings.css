@@ -235,3 +235,6 @@ body.glass .pv-seg { background-color: rgba(0,0,0,.18); }
 .wl-cards button:hover { background: var(--row-hi); }
 .wl-cards button.on { color: var(--fg); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .wl-cards button .i { width: 15px; height: 15px; }
+/* Spotify: instrukcja krok po kroku */
+.steps { margin: 6px 0 4px; padding-left: 22px; display: grid; gap: 14px; font-size: 13px; line-height: 1.5; text-align: left; } .steps li::marker { color: var(--dim); font-weight: 700; }
+.do { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; } .do code { font-family: var(--mono); font-size: 12.5px; padding: 7px 10px; border-radius: 8px; background: var(--row-hi); user-select: text; -webkit-user-select: text; } .do .txt { width: 300px; }

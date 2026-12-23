@@ -2,7 +2,7 @@
 <html lang="pl">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https://*.scdn.co https://*.spotifycdn.com; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'">
   <title>Aura</title>
   <link rel="stylesheet" href="../island/fonts.css">
   <link rel="stylesheet" href="stage.css">
@@ -16,7 +16,13 @@
     <div class="lyr" id="lyr" aria-live="off"><div class="roll" id="roll"></div></div>
   </main>
   <div id="kin" aria-hidden="true"></div>
-  <aside class="pan" id="panR"><p></p></aside>
+  <aside class="pan" id="panL"><h2 id="qTitle"></h2><div class="scroll" id="qList"></div></aside>
+  <aside class="pan" id="panR">
+    <header><button id="rBack"></button><h2 id="rTitle"></h2><input id="rQ" type="text" spellcheck="false" autocomplete="off"></header>
+    <div class="scroll" id="rBody"></div>
+    <div id="rSetup"><p id="rErr"></p><button id="rLink"></button></div>
+  </aside>
+  <div id="toast" role="status"></div>
   <div id="mini"><span id="miniArt"></span><div><b id="miniT"></b><small id="miniA"></small></div></div>
   <footer id="bar">
     <span id="pos">0:00</span><div class="track" id="track"><div class="rail"><i id="fill"></i></div><b id="knob"></b></div><span id="end"></span>
@@ -30,6 +36,7 @@
   <script src="../island/lang.js"></script>
   <script src="../island/icons.js"></script>
   <script src="kinetic.js"></script>
+  <script src="spotify.js"></script>
   <script src="stage.js"></script>
 </body>
 </html>

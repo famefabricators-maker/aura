@@ -12,8 +12,8 @@ run() { # nazwa, notch
   $tv "(setMedia({has:true,title:'Nocny pociąg',artist:'Zespół Przykładowy',pos:0,end:200,playing:true,upd:Date.now()}), setLyrics($SONG.map((text,i)=>({t:0.5+i*2.4,text}))), 1)"
   for i in 2 3 4 5 6 7; do sleep 1.6; lim 8 screencapture -x "$OUT/$n-$i-napisy.png"; done
   $tv "(async()=>{let c=0,t=Date.now();await new Promise(r=>{const f=()=>{c++;Date.now()-t<2000?requestAnimationFrame(f):r()};f()});return {klatki:Math.round(c/2),okno:[innerWidth,innerHeight],ekran:[screen.width,screen.height],gl:!!gl&&!gl.isContextLost(),kin:document.body.className,kroje:[...document.fonts].filter(f=>f.status==='loaded').map(f=>f.family).join()}})()" | tee "$OUT/$n-stan.txt"
-  $tv "(setPanels(true), 1)"; sleep 11; lim 8 screencapture -x "$OUT/$n-8-panele.png"
-  $tv "({panele:document.body.className,r:rect($('#panR'))})" | tee -a "$OUT/$n-stan.txt"
+  $tv "(setPanels(true), 1)"; sleep 3; lim 8 screencapture -x "$OUT/$n-8-panele.png"
+  $tv "({panele:document.body.className,r:JSON.stringify($('#panR').getBoundingClientRect()),napis:$('#rErr').textContent})" | tee -a "$OUT/$n-stan.txt"
   $isl "(window.wyspa.send('stage-toggle'), 1)"; sleep 2.5; lim 8 screencapture -x "$OUT/$n-9-po.png"
   curl -s -m 5 "http://127.0.0.1:$port/json" | grep '"url"' | tee -a "$OUT/$n-stan.txt"
   pkill -f "remote-debugging-port=$port" || true; sleep 3

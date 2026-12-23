@@ -165,7 +165,22 @@ app.whenReady().then(() => { stageIdleT = setTimeout(stageIdleTick, 15000); });
 ipcMain.on('stage-toggle', toggleStage);
 ipcMain.on('stage-ready', () => stage.ready());
 ipcMain.on('stage-covered', (_, v) => stage.setCovered(v));
-ipcMain.on('stage-panels', (e, d) => { if (stage.on && e.sender === stage.win.webContents) stage.panels(d); });
+// Spotify (lib/spotify.js): kolejka i playlisty w trybie telewizora, przez własny Client ID użytkownika
+const spotify = new (require('./lib/spotify').Spotify)({
+  id: () => S().spotifyId, load: () => store.spotifyKey(), save: v => store.saveSpotifyKey(v),
+  openUrl: u => shell.openExternal(u), launch: () => shell.openExternal('spotify:').catch(() => {}),
+  changed: () => { const s = spotify.state(); send('spotify', s, settingsWin); stage.send('spotify', s); },
+});
+ipcMain.handle('spotify', (e, cmd, a) => (stage.on && e.sender === stage.win.webContents ? spotify.run(cmd, a || {}) : { ok: false, code: 'bad', error: '' }));
+ipcMain.handle('spotify-state', async (_, cmd, a) => {
+  if (cmd === 'setup') { stage.close(); openSettings('tv'); }
+  else if (cmd === 'dashboard') shell.openExternal('https://developer.spotify.com/dashboard');
+  else if (cmd === 'copy') clipboard.writeText(spotify.state().redirect);
+  else if (cmd === 'connect') { const id = String(a || '').trim(); if (id !== S().spotifyId) { spotify.unlink(); applySettings({ spotifyId: id }); } return spotify.connect(); }
+  else if (cmd === 'cancel') { spotify.stop(); spotify.o.changed(); }
+  else if (cmd === 'unlink') spotify.unlink();
+  return spotify.state();
+});
 ipcMain.on('stage-closed', () => stage.destroy());
 ipcMain.handle('stage-state', () => stage.info());
 
@@ -2023,7 +2038,7 @@ function setupCapture() {
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb, d) => cb(['media', 'display-capture'].includes(perm) && own(wc, d && d.requestingUrl)));
   session.defaultSession.setPermissionCheckHandler((wc, perm, origin) => ['media', 'display-capture'].includes(perm) && own(wc, origin));
   // karta Web (obce strony): bez kamery, mikrofonu, lokalizacji, powiadomień, otwierania programów przez protokoły itp.
-  const webs = ['persist:wyspa-web', 'persist:aura-spotify'].map(p => session.fromPartition(p)); // druga: panele w trybie telewizora
+  const webs = [session.fromPartition('persist:wyspa-web')];
   const WEB_OK = new Set(['fullscreen', 'clipboard-sanitized-write', 'pointerLock', 'mediaKeySystem']);
   for (const web of webs) {
     web.setPermissionRequestHandler((wc, perm, cb) => cb(WEB_OK.has(perm)));

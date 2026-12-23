@@ -7,6 +7,7 @@ const $ = s => document.querySelector(s);
 let S = {}, page = new URLSearchParams(location.search).get('page') || 'look', query = '', hkErrors = [], claude = 'disconnected', codex = 'disconnected', glassReady = '';
 W.on('settings-pos', p => GlassBg.setPos(p));
 W.on('cursor', c => GlassBg.cursor(c));
+let spot = null, spotDraft = null; W.on('spotify', s => { spot = s; if (page === 'tv') render(); });
 W.on('settings-focus', f => GlassBg.setFocus(f));
 
 const { advanced, EXTRA, PAGES, hiddenRow, hiddenPage, MAC } = window.AURA_PAGES({ set: p => set(p), pickWallpaper: async () => { S = await W.invoke('wallpaper-pick'); render(); } });
@@ -307,6 +308,27 @@ function rowEl(r) {
       const b = el('button', 'btn', claude === 'connected' ? L('Odłącz', 'Unpair') : L('Połącz', 'Connect'));
       b.onclick = async () => { claude = await W.invoke('claude-connect', claude !== 'connected'); render(); };
       ctl.append(status, b); break;
+    }
+    case 'spotify': {
+      const ask = (c, a) => W.invoke('spotify-state', c, a), s = spot || { id: '', redirect: '' };
+      if (!spot) ask().then(x => { spot = x; render(); });
+      if (s.linked) {
+        const st = el('span', 'val', L('Połączono', 'Connected')), b = el('button', 'btn', L('Odłącz', 'Disconnect')); st.style.minWidth = 'auto';
+        b.onclick = async () => { spot = await ask('unlink'); render(); }; ctl.append(st, b); break;
+      }
+      row.classList.add('block'); ctl.style.maxWidth = 'none';
+      const ol = el('ol', 'steps'), step = (t, ...n) => { const li = el('li'); li.append(el('span', '', t)); if (n.length) { const d = el('div', 'do'); d.append(...n); li.append(d); } ol.append(li); };
+      const btn = (t, c, go) => { const b = el('button', 'btn' + (c ? ' ' + c : ''), t); b.onclick = () => go(b); return b; };
+      step(L('Otwórz stronę Spotify dla programistów i zaloguj się swoim kontem. Potrzebne jest Spotify Premium.', 'Open the Spotify developer page and sign in with your account. You need Spotify Premium.'), btn(L('Otwórz stronę', 'Open the page'), 'ghost', () => ask('dashboard')));
+      step(L('Kliknij „Create app”. Wpisz dowolną nazwę i opis, np. Aura. W polu „Redirect URIs” wklej ten adres i kliknij „Add”:', 'Click “Create app”. Enter any name and description, e.g. Aura. Paste this address into “Redirect URIs” and click “Add”:'), el('code', '', s.redirect), btn(L('Kopiuj', 'Copy'), 'ghost', b => { ask('copy'); b.textContent = L('Skopiowano', 'Copied'); }));
+      step(L('Jeśli strona zapyta o API, zaznacz „Web API”. Zaakceptuj warunki i kliknij „Save”.', 'If the page asks about APIs, tick “Web API”. Accept the terms and click “Save”.'));
+      const inp = el('input', 'txt'); inp.placeholder = 'Client ID'; inp.value = spotDraft ?? s.id; inp.spellcheck = false; inp.setAttribute('aria-label', 'Client ID'); inp.oninput = () => { spotDraft = inp.value; };
+      const go = async () => { spot = await ask('connect', inp.value); spotDraft = null; render(); }; inp.onkeydown = e => { if (e.key === 'Enter') go(); };
+      step(L('Skopiuj „Client ID”, wklej tutaj i połącz. W przeglądarce kliknij zgodę. „Client secret” nie jest potrzebny, nikomu go nie podawaj.', 'Copy the “Client ID”, paste it here and connect. Then agree in the browser. The “Client secret” is not needed, don’t share it with anyone.'), inp, btn(L('Połącz', 'Connect'), '', go));
+      ctl.append(ol);
+      if (s.waiting) { const d = el('div', 'do'); d.append(el('span', '', L('Czekam na zgodę w przeglądarce…', 'Waiting for your approval in the browser…')), btn(L('Anuluj', 'Cancel'), 'ghost', async () => { spot = await ask('cancel'); render(); })); ol.lastChild.append(d); }
+      if (s.error) ol.lastChild.append(el('small', 'warn', s.error));
+      break;
     }
     case 'codex': {
       const status = el('span', 'val', { connected: L('Połączono', 'Connected'), disconnected: L('Nie połączono', 'Not connected'), missing: L('Nie znaleziono na tym komputerze', 'Not found on this computer') }[codex] || codex);
