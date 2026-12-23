@@ -50,7 +50,7 @@ body.shown .meta, body.shown .lyr, body.shown #bar { opacity: 1; }
 body.empty #bar, body.empty #ctl { visibility: hidden; }
 /* napisy na środku (kinetic.js): okładka i tytuł schodzą do rogu, wracają w przerwie bez śpiewu */
 body.shown.kin .cover { opacity: 0; transform: scale(.8); } body.shown.kin .meta, body.shown.kin .lyr { opacity: 0; }
-#mini { position: fixed; left: 28px; bottom: 4vh; height: 48px; max-width: 19vw; display: flex; align-items: center; gap: 12px; opacity: 0; transform: translateY(10px); transition: opacity .4s ease, transform .5s cubic-bezier(.3, .7, .2, 1); pointer-events: none; }
+#mini { position: fixed; left: 28px; bottom: 4vh; height: 48px; max-width: max(48px, min(19vw, calc((100vw + var(--pl, 0px) - var(--pr, 0px) - min(760px, calc((100vw - var(--pl, 0px) - var(--pr, 0px)) * .56))) / 2 - 52px))); /* do początku paska utworu */ display: flex; align-items: center; gap: 12px; opacity: 0; transform: translateY(10px); transition: opacity .4s ease, transform .5s cubic-bezier(.3, .7, .2, 1); pointer-events: none; }
 body.shown.kin #mini { opacity: 1; transform: none; } #miniArt { flex: none; width: 48px; height: 48px; border-radius: 9px; background: rgba(255,255,255,.12) center/cover; box-shadow: 0 6px 18px rgba(0,0,0,.35); }
 #mini div { min-width: 0; } #mini b, #mini small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #mini b { font-size: clamp(14px, 1.7vh, 22px); font-weight: 700; } #mini small { font-size: clamp(12px, 1.4vh, 18px); font-weight: 550; color: rgba(255,255,255,.72); }
 /* panele: kolejka z lewej, playlisty z prawej (spotify.js) */
