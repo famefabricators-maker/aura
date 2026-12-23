@@ -191,6 +191,7 @@ const PAGES = [
   { id: 'about', icon: 'note', name: L('Informacje', 'About'), rows: [
     { type: 'about' },
     { type: 'button', label: L('Co nowego', 'What’s new'), desc: L('Zmiany w ostatnich wersjach Aury.', 'Changes in the latest versions of Aura.'), text: L('Pokaż zmiany', 'Show changes'), fn: () => window.WhatsNew.open() },
+    { type: 'button', label: L('Przewodnik po nowościach', 'Guide to the new features'), desc: L('Najważniejsze nowości kartka po kartce, z przełącznikami.', 'The main new features card by card, with switches.'), text: L('Pokaż przewodnik', 'Show the guide'), fn: () => window.Tour.open() },
     { type: 'button', label: L('Wprowadzenie', 'Introduction'), desc: L('Krótki przewodnik po Aurze: jak otwierać wyspę, co jest w kartach, skróty.', 'A short guide to Aura: how to open the island, what’s in the cards, shortcuts.'), text: L('Pokaż wprowadzenie', 'Show the introduction'), fn: () => window.Welcome && Welcome.open() },
     { type: 'report', label: L('Zgłoś problem', 'Report a problem'), desc: L('Zapisuje w Pobranych jeden plik tekstowy: wersja, komputer, zużycie, przełączniki i dziennik błędów. Bez nazwiska, haseł, schowka i adresów. Aura niczego nie wysyła: otwórz plik, dopisz, co się stało, i wyślij go sam.', 'Saves one text file in Downloads: version, computer, usage, switches and the error log. No name, passwords, clipboard or addresses. Aura sends nothing: open the file, add what happened and send it yourself.') },
     { h: L('Aktualizacje', 'Updates') },

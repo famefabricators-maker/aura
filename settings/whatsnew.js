@@ -11,7 +11,9 @@ window.WhatsNew = (() => {
   }
   function onKey(e) { if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); close(); } }
   // from: poprzednia wersja (pokaż wszystko nowsze); bez niej — ostatnie 3 wersje
-  function open(from) {
+  // Większa nowość ma przewodnik po kartach (tour.js); plain = zawsze sama lista
+  function open(from, plain) {
+    if (from && !plain && window.Tour && Tour.open(from)) { W.send('whatsnew-seen'); return; }
     const all = window.AURA_CHANGES || [];
     let list = from ? all.filter(c => newer(c.v, from)) : all.slice(0, 3);
     if (!list.length) list = all.slice(0, 1);
@@ -40,5 +42,5 @@ window.WhatsNew = (() => {
     document.addEventListener('keydown', onKey, true);
     ok.focus();
   }
-  return { open, close };
+  return { open, close, newer };
 })();

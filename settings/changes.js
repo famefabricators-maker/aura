@@ -2,6 +2,27 @@
    Nowa wersja = nowy wpis NA GÓRZE, po polsku i po angielsku. */
 window.AURA_CHANGES = [
   {
+    v: '2.2.28', date: '2026-12-23',
+    pl: ['Tryb telewizora: słowa piosenki na środku ekranu, każdy wers innym krojem i ruchem, a na starcie fala świateł dookoła ekranu. Iskierki w rogu przełączają na zwykły tekst.',
+      'Spotify w trybie telewizora: z lewej kolejka, z prawej Twoje playlisty z sortowaniem i szukanie. Wymaga Spotify Premium i własnego darmowego klucza, instrukcja jest w Ustawieniach → Tryb telewizora.',
+      'Czat z Claude przy wyspie: napisz na karcie Agenci, a rozmowa otworzy się w małym oknie obok.',
+      'Agenci z aplikacji OpenBot na karcie Agenci: co robią, kiedy czekają na odpowiedź i kiedy skończyli. Limity Claude odświeżają się same.',
+      'Powiadomienia pokazują ikonę aplikacji. Można też wyłączyć drugie okienko Windows w rogu: Ustawienia → Karty.',
+      'Pasek zadań: „Zakończ program” pod prawym przyciskiem myszy, także dla programów przy zegarze.',
+      'Szybkość sieci pokazuje jednostkę wybraną w ustawieniach także przy małym ruchu.',
+      'Przewodnik po nowościach po aktualizacji. Wrócisz do niego w Ustawieniach → Informacje.',
+      'Poprawki: poświata wokół wyspy przy kolorach albumu, rogi otwartej wyspy, ucięte litery w tytule w trybie telewizora.'],
+    en: ['TV mode: the words of the song in the middle of the screen, every line in a different typeface and motion, and a wave of light around the screen at the start. The sparkles in the corner switch to plain lyrics.',
+      'Spotify in TV mode: the queue on the left, your playlists with sorting and search on the right. Needs Spotify Premium and your own free key; the guide is in Settings → TV mode.',
+      'Chat with Claude next to the island: write on the Agents card and the conversation opens in a small window beside it.',
+      'Agents from the OpenBot app on the Agents card: what they are doing, when they wait for an answer and when they are done. Claude limits refresh by themselves.',
+      'Notifications show the app icon. You can also turn off the second Windows popup in the corner: Settings → Cards.',
+      'Taskbar: “Quit app” in the right-click menu, also for apps next to the clock.',
+      'Network speed uses the unit chosen in settings with little traffic too.',
+      'A guide to the new features after an update. You can return to it in Settings → About.',
+      'Fixes: the glow around the island with album colours, the corners of the open island, clipped letters in the title in TV mode.'],
+  },
+  {
     v: '2.2.27', date: '2026-12-22',
     pl: ['Tryb telewizora: muzyka na cały ekran. Kolory albumu rozlewają się z wyspy jak woda, w środku jest okładka, a pod nią tekst piosenki, przewijanie i głośność. Włączysz go przyciskiem w karcie Muzyka albo Ctrl+Alt+V.',
       'Tryb telewizora może włączyć się sam, gdy gra muzyka, a nikt nie używa komputera przez 3, 5, 10 albo 15 minut. Ruch myszy go chowa. Ustawienia → Ogólne → „Tryb telewizora” (domyślnie wyłączone).',

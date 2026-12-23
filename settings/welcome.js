@@ -23,6 +23,7 @@ window.Welcome = (() => {
       icon: 'music', t: L('Muzyka w zasięgu ręki', 'Music at your fingertips'),
       d: L('Co gra w Spotify, przeglądarce czy innym odtwarzaczu — okładka, sterowanie, przewijanie i głośność. Po zmianie utworu wyspa na chwilę pokazuje tytuł, a tekst piosenki może lecieć na żywo obok okładki.', 'Whatever plays in Spotify, a browser or another player — cover, controls, seeking and volume. After a track change the island briefly shows the title, and song lyrics can run live next to the cover.'),
     },
+    Tour.tv(),
     {
       icon: 'shelf', t: L('Półka i schowek', 'Shelf and clipboard'),
       d: L('Przeciągnij pliki na wyspę, żeby odłożyć je na półkę i później przeciągnąć dalej. Schowek pamięta ostatnio skopiowane teksty i obrazy, a w karcie z siatką masz zrzut ekranu, wycinek i nagrywanie.', 'Drag files onto the island to put them on the shelf and drag them on later. The clipboard remembers recently copied text and images, and the grid card has screenshot, snip and recording.'),
@@ -68,46 +69,49 @@ window.Welcome = (() => {
     },
   ];
 
-  let i = 0, list = [], root = null;
+  let i = 0, list = [], root = null, opt = {};
   function draw(dir) {
     const s = list[i], card = root.querySelector('.wl-card');
     card.classList.remove('in-l', 'in-r'); void card.offsetWidth; card.classList.add(dir < 0 ? 'in-l' : 'in-r');
     card.querySelector('.wl-art').innerHTML = s.art || `<div class="wl-ico">${I.svg(s.icon)}</div>`;
+    card.querySelector('.wl-kick').textContent = s.k || ''; card.scrollTop = 0;
     card.querySelector('h1').textContent = s.t;
     card.querySelector('.wl-d').textContent = s.d;
     const x = card.querySelector('.wl-x'); x.innerHTML = s.x || '';
     if (s.after) s.after(x);
     root.querySelector('.wl-dots').innerHTML = list.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('');
     root.querySelector('.wl-back').style.visibility = i ? 'visible' : 'hidden';
-    root.querySelector('.wl-next').textContent = i === list.length - 1 ? L('Zaczynamy', 'Let’s go') : L('Dalej', 'Next');
+    root.querySelector('.wl-next').textContent = i === list.length - 1 ? opt.last || L('Zaczynamy', 'Let’s go') : L('Dalej', 'Next');
     root.querySelector('.wl-skip').style.visibility = i === list.length - 1 ? 'hidden' : 'visible';
   }
   function go(d) { const n = i + d; if (n < 0) return; if (n >= list.length) return close(); i = n; draw(d); }
   function close() {
     if (!root) return;
-    W.send('welcome-done'); // przejrzane lub zamknięte — więcej się samo nie pokaże
+    if (opt.first) W.send('welcome-done'); // przejrzane lub zamknięte — więcej się samo nie pokaże
     root.classList.add('out'); document.removeEventListener('keydown', onKey, true);
     setTimeout(() => { root && root.remove(); root = null; }, 260);
   }
   function onKey(e) {
-    if (e.key === 'ArrowRight' || e.key === 'Enter') { e.preventDefault(); go(1); }
+    if (e.key === 'ArrowRight' || (e.key === 'Enter' && !(e.target.closest && e.target.closest('.wl-x, .wl-foot')))) { e.preventDefault(); go(1); }
     else if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1); }
     else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
   }
-  function open() {
+  function open() { show(slides(), { first: true }); }
+  // o: { first } — powitanie nowej osoby (zapamiętuje, że je widziała), { last } — napis na ostatnim przycisku
+  function show(l, o) {
     if (root) return;
-    list = slides(); i = 0;
+    opt = o || {}; list = l; i = 0;
     root = document.createElement('div'); root.className = 'welcome';
-    root.innerHTML = L(`<div class="wl-card"><div class="wl-art"></div><h1></h1><p class="wl-d"></p><div class="wl-x"></div></div>
-      <div class="wl-foot"><button class="wl-skip">Pomiń</button><div class="wl-dots"></div><div class="wl-nav"><button class="wl-back" aria-label="Wstecz">Wstecz</button><button class="wl-next"></button></div></div>`, `<div class="wl-card"><div class="wl-art"></div><h1></h1><p class="wl-d"></p><div class="wl-x"></div></div>
+    root.innerHTML = L(`<div class="wl-card"><div class="wl-art"></div><div class="wn-kicker wl-kick"></div><h1></h1><p class="wl-d"></p><div class="wl-x"></div></div>
+      <div class="wl-foot"><button class="wl-skip">Pomiń</button><div class="wl-dots"></div><div class="wl-nav"><button class="wl-back" aria-label="Wstecz">Wstecz</button><button class="wl-next"></button></div></div>`, `<div class="wl-card"><div class="wl-art"></div><div class="wn-kicker wl-kick"></div><h1></h1><p class="wl-d"></p><div class="wl-x"></div></div>
       <div class="wl-foot"><button class="wl-skip">Skip</button><div class="wl-dots"></div><div class="wl-nav"><button class="wl-back" aria-label="Back">Back</button><button class="wl-next"></button></div></div>`);
     document.body.append(root);
     root.querySelector('.wl-next').onclick = () => go(1);
     root.querySelector('.wl-back').onclick = () => go(-1);
     root.querySelector('.wl-skip').onclick = close;
     document.addEventListener('keydown', onKey, true);
-    addEventListener('beforeunload', () => { if (root) W.send('welcome-done'); }, { once: true }); // zamknięcie okna krzyżykiem też się liczy
+    addEventListener('beforeunload', () => { if (root && opt.first) W.send('welcome-done'); }, { once: true }); // zamknięcie okna krzyżykiem też się liczy
     draw(1);
   }
-  return { open, close };
+  return { open, show, close, caps };
 })();
