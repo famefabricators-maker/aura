@@ -127,7 +127,7 @@ function sendPreviewRect() {
   cancelAnimationFrame(pvRaf);
   pvRaf = requestAnimationFrame(() => {
     const s = $('#pvStage'), m = $('#main');
-    if (!s) return W.send('preview-rect', null);
+    if (!s || $('.welcome')) return W.send('preview-rect', null); // podgląd to osobny widok nad stroną — zasłaniałby powitanie
     const r = s.getBoundingClientRect(), mr = m.getBoundingClientRect();
     const top = Math.max(r.top, mr.top), bottom = Math.min(r.bottom, mr.bottom);
     if (bottom - top < 60) return W.send('preview-rect', null);
@@ -135,6 +135,7 @@ function sendPreviewRect() {
   });
 }
 addEventListener('resize', sendPreviewRect);
+new MutationObserver(sendPreviewRect).observe(document.body, { childList: true }); // powitanie się otworzyło albo zamknęło
 $('#main') && $('#main').addEventListener('scroll', sendPreviewRect, { passive: true });
 function rowEl(r) {
   if (r.type === 'note') { const d = el('p', 'lead', r.text); return d; }
