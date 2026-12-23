@@ -11,7 +11,7 @@ body.idle, body.idle * { cursor: none !important; }
 .cover .note { width: 28%; height: 28%; color: rgba(255,255,255,.5); } .note svg { width: 100%; height: 100%; }
 .meta, .lyr, #bar { opacity: 0; transition: opacity .5s ease .12s; }
 .meta { text-align: center; max-width: 100%; }
-h1 { font-size: clamp(26px, 4.4vh, 64px); font-weight: 750; letter-spacing: -.022em; line-height: 1.12; text-wrap: balance; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+h1 { font-size: clamp(26px, 4.4vh, 64px); font-weight: 750; letter-spacing: -.022em; line-height: 1.12; padding-bottom: .16em; margin-bottom: -.16em; text-wrap: balance; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 #artist { font-size: clamp(16px, 2.3vh, 34px); font-weight: 550; color: rgba(255,255,255,.72); margin-top: .9vh; }
 .lyr { position: relative; width: min(1200px, 84vw); height: 18vh; flex: none; overflow: hidden; text-align: center; transition: opacity .4s ease, height .5s cubic-bezier(.3, .7, .2, 1), margin .5s cubic-bezier(.3, .7, .2, 1);
   -webkit-mask-image: linear-gradient(transparent, #000 26%, #000 74%, transparent); mask-image: linear-gradient(transparent, #000 26%, #000 74%, transparent); }
