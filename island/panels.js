@@ -651,7 +651,7 @@ function spark(canvas, arr, color) {
   c.strokeStyle = color; c.lineWidth = 1.6; c.lineJoin = 'round'; c.beginPath();
   arr.forEach((v, i) => { const x = (i / 29) * w, y = h - 1 - (v / 100) * (h - 2); i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.stroke();
 }
-function fmtNet(b) { if (st.S.netUnit === 'Mbps') return (b * 8 / 1e6).toFixed(1) + ' Mb/s'; return b > 1048576 ? (b / 1048576).toFixed(1) + ' MB/s' : Math.round(b / 1024) + ' KB/s'; }
+function fmtNet(b) { if (st.S.netUnit === 'Mbps') { const k = b * 8 / 1000; return k >= 1000 ? (k / 1000).toFixed(1) + ' Mb/s' : Math.round(k) + ' kb/s'; } return b > 1048576 ? (b / 1048576).toFixed(1) + ' MB/s' : Math.round(b / 1024) + ' KB/s'; }
 function buildStats() {
   const box = $('#wStats'); box.textContent = '';
   for (const [k, label] of [['cpu', 'CPU'], ['gpu', 'GPU'], ['ram', 'RAM']]) { const r = el('div', 'srow'); r.append(txt('b', '', label), el('canvas'), txt('span', 'v mono', '–')); r.dataset.k = k; box.append(r); }

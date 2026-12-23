@@ -119,7 +119,7 @@ const PAGES = [
     sld('breakMinutes', L('Minuty przerwy', 'Break minutes'), '', 1, 30, ' min'),
     seg('reminderSound', L('Dźwięk przypomnień', 'Reminder sound'), L('Aż odpowiem = co 15 s, najwyżej przez minutę.', 'Until I answer = every 15 s, for at most a minute.'), [['repeat', L('Aż odpowiem', 'Until I answer')], ['once', L('Raz', 'Once')], ['off', L('Wył.', 'Off')]]),
     { h: L('Statystyki', 'Stats') },
-    seg('netUnit', L('Szybkość sieci', 'Network speed'), '', [['MBs', 'MB/s'], ['Mbps', 'Mb/s']]),
+    seg('netUnit', L('Szybkość sieci', 'Network speed'), L('Megabajty, jak przy pobieraniu w Steamie i przeglądarce, albo megabity, jak w ofercie internetu (1 MB/s = 8 Mb/s). Przy małym ruchu wyspa pokazuje KB/s albo kb/s.', 'Megabytes, like downloads in Steam and browsers, or megabits, like in internet plans (1 MB/s = 8 Mb/s). With little traffic the island shows KB/s or kb/s.'), [['MBs', L('Megabajty (MB/s)', 'Megabytes (MB/s)')], ['Mbps', L('Megabity (Mb/s)', 'Megabits (Mb/s)')]]),
   ] },
   { id: 'streaming', icon: 'camera', name: 'Streaming', rows: [
     { h: 'OBS Studio' },
