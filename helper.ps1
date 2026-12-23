@@ -37,6 +37,7 @@ function Await($op, [Type]$type) {
 # --- powiadomienia innych aplikacji (WhatsApp, Discord…) przez systemowy UserNotificationListener ---
 # Tylko gdy włączone w Aurze (polecenie 'toasts'). Te, które już leżą w Centrum powiadomień przy włączeniu, pomijamy.
 $script:toasts = $false; $script:toastSeen = @{}; $script:toastInit = $false; $notifListener = $null
+$script:toastHide = $false; $script:toastSkip = @(); $script:toastIcons = @{}
 try { $null = [Windows.UI.Notifications.Management.UserNotificationListener, Windows.UI.Notifications, ContentType = WindowsRuntime]; $notifListener = [Windows.UI.Notifications.Management.UserNotificationListener]::Current } catch {}
 function Poll-Toasts {
   if (-not $notifListener) { return }
@@ -52,6 +53,16 @@ function Poll-Toasts {
     $aumid = ''; try { $aumid = [string]$n.AppInfo.AppUserModelId } catch {}
     $texts = @()
     try { $b = $n.Notification.Visual.GetBinding([Windows.UI.Notifications.KnownNotificationBindings]::ToastGeneric); if ($b) { $texts = @($b.GetTextElements() | ForEach-Object { [string]$_.Text }) } } catch {}
+    # Aura pokazuje je na wyspie, wiec okienko Windows znika od razu. Zostaja: aplikacje pominiete w Aurze, budzik i rozmowy
+    # przychodzace (tam potrzebne sa przyciski odbierz / odrzuc).
+    if ($script:toastHide -and $aumid -and $script:toastSkip -notcontains $app.ToLowerInvariant() -and $aumid -notmatch 'WindowsAlarms' -and
+        ($texts -join ' ') -notmatch 'po..czenie (przych|wideo|g.os)|dzwoni|incoming|is calling|calling you|(video|voice|audio) call') {
+      try { $notifListener.RemoveNotification($n.Id) } catch {}
+    }
+    if ($aumid -and -not $script:toastIcons.ContainsKey($aumid)) {
+      $script:toastIcons[$aumid] = 1; $px = [WyspaToast]::Icon($aumid, 64)
+      if ($px) { Out-Line @{ t = 'toasticon'; aumid = $aumid; n = 64; px = $px } }
+    }
     Out-Line @{ t = 'toast'; app = $app; aumid = $aumid; title = [string]($texts | Select-Object -First 1); body = [string](($texts | Select-Object -Skip 1) -join ' ') }
   }
   $script:toastInit = $true
@@ -177,7 +188,7 @@ function Handle($line) {
     'devbat' { if ([bool]$m.on) { [WyspaDevBattery]::Enabled = $true; [WyspaDevBattery]::Start(); [WyspaDevBattery]::Refresh() } else { [WyspaDevBattery]::Enabled = $false; $script:devBatVer = -1; Out-Line @{ t = 'devbat'; list = @() } } }
     'load' { $script:load = [bool]$m.on; if (-not $script:load) { [WyspaLoad]::Close() } }  # tryb oszczedny: obciazenie karty i gry
     'edge' { $script:edgeBottom = [bool]$m.bottom; $script:lastCov = -1 }
-    'toasts' { $on = [bool]$m.on; if ($on -ne $script:toasts) { $script:toasts = $on; $script:toastInit = $false; $script:toastSeen = @{} } }
+    'toasts' { $script:toastHide = [bool]$m.hide; $script:toastSkip = @($m.skip | Where-Object { $_ }); [WyspaToast]::Watch([bool]$m.on -and $script:toastHide); $on = [bool]$m.on; if ($on -ne $script:toasts) { $script:toasts = $on; $script:toastInit = $false; $script:toastSeen = @{} } }
     'power' { if ($m.g) { [void][WyspaWin]::SetPowerMode([string]$m.g) }; Out-Line @{ t = 'power'; g = [WyspaWin]::PowerMode() } }
     'radios' { Out-Line @{ t = 'radios'; list = @(Get-Radios) } }
     'devices' { Out-Line @{ t = 'devices'; out = @(ConvertTo-Dev ([WyspaAudio]::Devices(0))); in = @(ConvertTo-Dev ([WyspaAudio]::Devices(1))) } }
@@ -331,6 +342,7 @@ while ($true) {
     $left = $until - [Environment]::TickCount
     if ($left -le 0) { break }
     if ([WyspaVolKeys]::Wait($readTask, $left) -ne 1) { break }
+    if ($script:toasts -and [WyspaToast]::Take()) { try { Poll-Toasts } catch {} }  # okienko Windows wlasnie sie pojawia
     Check-Vol
   }
 }

@@ -74,6 +74,8 @@ body.nogl #isl { background: var(--surface); }
 .banner { width: 100%; height: 100%; display: flex; align-items: center; gap: 12px; padding: 0 16px; }
 .b-tile { width: 30px; height: 30px; border-radius: 9px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; flex: none; }
 .b-tile .i { width: 17px; height: 17px; }
+.b-tile.pic, .row .tile.pic { background: none; } .b-tile.pic img, .row .tile.pic img { width: 100%; height: 100%; object-fit: contain; }
+.b-tile.claude, .row .tile.claude { background: #d9775733; color: #e8916f; }
 .b-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .b-txt b { font-size: 14.5px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .b-txt span { font-size: 12.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

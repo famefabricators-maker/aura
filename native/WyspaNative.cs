@@ -751,6 +751,60 @@ public static class WyspaFocus {
   }
 }
 
+// ---------- powiadomienia Windows: moment pojawienia się okienka i ikona programu ----------
+// Okienko powiadomienia (jak każde okno powłoki) „odsłania się” — wtedy pomocnik od razu czyta listę powiadomień,
+// zamiast czekać na zwykłe sprawdzenie co 1,6 s. Hak działa tylko, gdy Aura zastępuje okienka Windows.
+public static class WyspaToast {
+  delegate void WinEvent(IntPtr hook, uint ev, IntPtr h, int obj, int child, uint tid, uint t);
+  [StructLayout(LayoutKind.Sequential)] struct MSG { public IntPtr h; public uint m; public IntPtr w, l; public uint t; public int x, y; }
+  [DllImport("user32.dll")] static extern IntPtr SetWinEventHook(uint a, uint b, IntPtr mod, WinEvent f, uint pid, uint tid, uint flags);
+  [DllImport("user32.dll")] static extern bool UnhookWinEvent(IntPtr h);
+  [DllImport("user32.dll")] static extern int GetMessage(out MSG m, IntPtr h, uint a, uint b);
+  [DllImport("user32.dll")] static extern bool PostThreadMessage(uint tid, uint m, IntPtr w, IntPtr l);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+  static WinEvent keep; static System.Threading.Thread th; static uint tid; static int popped;
+  public static void Watch(bool on) {
+    if (on && th == null) { th = new System.Threading.Thread(Loop); th.IsBackground = true; th.Start(); }
+    else if (!on && th != null) { if (tid != 0) PostThreadMessage(tid, 0x0012, IntPtr.Zero, IntPtr.Zero); th = null; tid = 0; }
+  }
+  public static bool Take() { return System.Threading.Interlocked.Exchange(ref popped, 0) == 1; }
+  static void Loop() {
+    tid = GetCurrentThreadId(); keep = On;
+    IntPtr hook = SetWinEventHook(0x8018, 0x8018, IntPtr.Zero, keep, 0, 0, 0); // EVENT_OBJECT_UNCLOAKED
+    MSG m; while (GetMessage(out m, IntPtr.Zero, 0, 0) > 0) { }
+    if (hook != IntPtr.Zero) UnhookWinEvent(hook);
+  }
+  static void On(IntPtr hook, uint ev, IntPtr h, int obj, int child, uint t, uint time) {
+    if (obj != 0) return;
+    var s = new StringBuilder(64); GetClassName(h, s, 64);
+    if (s.ToString() != "Windows.UI.Core.CoreWindow") return;
+    System.Threading.Interlocked.Exchange(ref popped, 1); WyspaVolKeys.Changed.Set(); // budzi pętlę pomocnika
+  }
+
+  [ComImport, Guid("bcc18b79-ba16-442f-80c4-8a59c30c463b"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  interface IShellItemImageFactory { [PreserveSig] int GetImage(long size, int flags, out IntPtr bmp); }
+  [StructLayout(LayoutKind.Sequential)] struct BIH { public int size, w, h; public short planes, bits; public int comp, img, xp, yp, used, imp; }
+  [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern int SHCreateItemFromParsingName(string name, IntPtr bc, ref Guid iid, [MarshalAs(UnmanagedType.Interface)] out object o);
+  [DllImport("gdi32.dll")] static extern int GetDIBits(IntPtr dc, IntPtr bmp, uint start, uint lines, byte[] bits, ref BIH bi, uint usage);
+  [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleDC(IntPtr dc);
+  [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr dc);
+  [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr o);
+  // ikona programu z menu Start po jego identyfikatorze: piksele BGRA n×n (base64) albo pusty tekst
+  public static string Icon(string aumid, int n) {
+    IntPtr bmp = IntPtr.Zero, dc = IntPtr.Zero;
+    try {
+      Guid iid = typeof(IShellItemImageFactory).GUID; object o;
+      if (SHCreateItemFromParsingName("shell:AppsFolder\\" + aumid, IntPtr.Zero, ref iid, out o) != 0 || o == null) return "";
+      if (((IShellItemImageFactory)o).GetImage(((long)n << 32) | (uint)n, 4, out bmp) != 0 || bmp == IntPtr.Zero) return ""; // 4 = tylko ikona
+      var bi = new BIH(); bi.size = 40; bi.w = n; bi.h = -n; bi.planes = 1; bi.bits = 32;
+      var px = new byte[n * n * 4]; dc = CreateCompatibleDC(IntPtr.Zero);
+      return GetDIBits(dc, bmp, 0, (uint)n, px, ref bi, 0) == n ? Convert.ToBase64String(px) : "";
+    } catch { return ""; }
+    finally { if (dc != IntPtr.Zero) DeleteDC(dc); if (bmp != IntPtr.Zero) DeleteObject(bmp); }
+  }
+}
+
 // ---------- klawisze głośności (Windows) ----------
 // Aura przejmuje klawisze głośności: sama zmienia poziom o 2% (jak Windows) i pokazuje pasek na wyspie, a klawisz nie
 // dociera do Eksploratora — systemowe okienko głośności się wtedy nie pokazuje. Wyłączone (albo wyspa schowana pod grą):

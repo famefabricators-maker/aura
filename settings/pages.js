@@ -3,7 +3,7 @@ window.AURA_PAGES = (env = {}) => {
 const W = window.wyspa, T = window.WYSPA_THEME, set = env.set;
 // opcje, które działają tylko na Windowsie — na Macu ich nie pokazujemy
 const MAC = W.platform === 'darwin';
-const WIN_ONLY = new Set(['devBattery', 'appNotifications', 'slimCovered', 'hideInFullscreen', 'gamerOverlay', 'hudLockKeys', 'hudDevice', 'hudMic',
+const WIN_ONLY = new Set(['devBattery', 'appNotifications', 'appNotificationsHide', 'slimCovered', 'hideInFullscreen', 'gamerOverlay', 'hudLockKeys', 'hudDevice', 'hudMic',
   'privacyDot', 'callTimer', 'colorPick', 'liveWallpaper', 'shape', 'topGap']); // krawędź i położenie wyspy działają też na Macu (na dole bez notcha)
 const hiddenRow = r => (MAC && (WIN_ONLY.has(r.key) || r.h === L('Gry', 'Games'))) || (!MAC && (r.key === 'macRealGlass' || r.key === 'tabAirdrop')); // opcje tylko dla Maca
 const hiddenPage = p => MAC && (p.id === 'wallpaper' || p.id === 'taskbar');
@@ -89,6 +89,7 @@ const PAGES = [
     tog('tabControls', L('Sterowanie', 'Controls')), tog('tabLauncher', 'Launcher'), tog('tabDeck', L('Telefon (PC Deck)', 'Phone (PC Deck)'), L('Telefon w tej samej sieci Wi-Fi jako gładzik, pilot muzyki i slajdów. Przy pierwszym włączeniu Windows może zapytać o zgodę zapory — kliknij „Zezwól”. Na Macu Aura potrzebuje zgody „Dostępność” (Ustawienia systemowe → Prywatność i ochrona).', 'Your phone on the same Wi-Fi network as a touchpad, music and slide remote. The first time, Windows may ask for firewall permission — click “Allow”. On a Mac Aura needs the “Accessibility” permission (System Settings → Privacy & Security).')), tog('tabCall', L('Rozmowa', 'Call')), tog('tabAirdrop', 'AirDrop', L('Przeciągnij plik na kartę — otworzy się okno AirDrop z wyborem iPhone’a lub Maca.', 'Drop a file on the card — the AirDrop window opens to pick an iPhone or Mac.')),
     { h: L('Powiadomienia', 'Notifications') },
     tog('appNotifications', L('Powiadomienia z innych aplikacji', 'Notifications from other apps'), L('WhatsApp, Discord, Messenger, poczta i inne pokazują się na wyspie (także nad grą). Aura czyta je przez systemowy dostęp do powiadomień Windows; nic nie wychodzi z komputera. Klik otwiera aplikację.', 'WhatsApp, Discord, Messenger, mail and others show on the island (also over a game). Aura reads them through the system access to Windows notifications; nothing leaves your computer. Clicking opens the app.'), { win: true }),
+    tog('appNotificationsHide', L('Bez okienka Windows w rogu', 'No Windows popup in the corner'), L('Gdy powiadomienie pokazuje się na wyspie, Aura od razu usuwa je z Windows, także z Centrum powiadomień (zostaje na liście na wyspie). Rozmowy przychodzące i budzik pokazują się po staremu.', 'When a notification shows on the island, Aura removes it from Windows right away, also from the Notification Center (it stays in the list on the island). Incoming calls and alarms show as before.'), { win: true, when: S => S.appNotifications }),
     sld('noticeSeconds', L('Czas powiadomienia', 'Notification time'), L('Jak długo baner zostaje na wyspie.', 'How long the banner stays on the island.'), 2, 20, ' s'),
     tog('noticeClockTime', L('Godziny zamiast „15m”', 'Clock times instead of “15m”'), L('Na liście powiadomień.', 'In the notification list.')),
     { h: L('Pliki i schowek', 'Files and clipboard') },

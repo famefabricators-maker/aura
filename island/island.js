@@ -702,15 +702,21 @@ let bannerTimer = null;
 function showBanner(n) {
   if (st.alert) return;
   st.banner = n;
-  fillBanner(NOTICE_ICON[n.kind] || 'bell', n.title, n.body, []);
+  fillBanner('bell', n.title, n.body, []); noticeTile($('#bTile'), n);
   clearTimeout(bannerTimer);
   bannerTimer = setTimeout(() => { st.banner = null; update(); }, (st.S.noticeSeconds || 5) * 1000 * (st.S.longerNotices ? 2 : 1));
   if (!st.open) st.unread = true;
   buildTabs();
   update();
 }
+// kafelek powiadomienia: ikona programu, od którego przyszło; znak Claude; w pozostałych rysunek rodzaju
+function noticeTile(t, n) {
+  const claude = !n.icon && n.kind === 'agent' && /^Claude/.test(n.title);
+  t.textContent = ''; t.classList.toggle('pic', !!n.icon); t.classList.toggle('claude', claude);
+  if (n.icon) { const i = document.createElement('img'); i.src = n.icon; i.alt = ''; t.append(i); } else t.innerHTML = I.svg(claude ? 'claude' : NOTICE_ICON[n.kind] || 'bell');
+}
 function fillBanner(icon, title, body, actions) {
-  $('#bTile').innerHTML = I.svg(icon);
+  $('#bTile').classList.remove('pic', 'claude'); $('#bTile').innerHTML = I.svg(icon);
   $('#bTitle').textContent = title || '';
   $('#bBody').textContent = body || '';
   const act = $('#bAct'); act.textContent = '';

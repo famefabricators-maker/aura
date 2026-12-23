@@ -239,6 +239,7 @@ function applyVisibility() {
   if (!show && island.isVisible()) island.hide();
   updateTray();
   configureWinKeys();
+  if (toastHide !== null && toastHide !== toastHideNow()) configureToasts();
   if (show === islandAsleep) { islandAsleep = !show; send('asleep', islandAsleep); } // ukryta wyspa nie przechwytuje ekranu
 }
 let islandAsleep = false;
@@ -342,7 +343,7 @@ function applySettings(patch) {
   if (k.includes('downloads')) configureDownloads();
   if (k.includes('claudeUsage')) refreshClaudeUsage(true);
   if (k.includes('openbotAgents') || k.includes('agentsEnabled')) configureOpenbot();
-  if (k.includes('appNotifications')) configureToasts();
+  if (k.some(x => x.startsWith('appNotifications'))) configureToasts();
   if (k.includes('lyrics')) { lyricsKey = ''; if (S().lyrics) onTrack(sys.media); else send('lyrics', null); } // włączone w trakcie utworu: tekst od razu
   if (k.some(x => ['hudVolume', 'hudBrightness', 'macHudKeys'].includes(x))) { configureMacKeys(); configureWinKeys(); }
   if (k.includes('devBattery')) configureDevBattery();
@@ -1111,15 +1112,20 @@ ipcMain.handle('sharesheet-info', async () => {
 });
 
 // ---------- powiadomienia na wyspie ----------
+// ikony programów przy powiadomieniach: jedna na program, zapisane razem z listą
+const noticeIcons = () => (store.data.noticeIcons = store.data.noticeIcons || {});
+const noticeOut = n => ({ ...n, icon: noticeIcons()[/^OpenBot/.test(n.title) && n.kind === 'agent' ? 'openbot' : n.aumid] });
+const noticesOut = () => (store.data.notices || []).map(noticeOut);
 function addNotice(n) {
   const notice = { id: newId(), ts: Date.now(), kind: n.kind || 'script', title: String(n.title || 'Aura').slice(0, 120), body: String(n.body || '').slice(0, 240), path: n.path, aumid: n.aumid && /^[\w.!{}\\-]+$/.test(n.aumid) ? n.aumid : undefined }; // identyfikator aplikacji (tylko bezpieczne znaki)
   store.data.notices = [notice, ...(store.data.notices || [])].slice(0, 24);
+  for (const k of Object.keys(noticeIcons())) if (k !== 'openbot' && !store.data.notices.some(x => x.aumid === k) && Object.keys(noticeIcons()).length > 40) delete noticeIcons()[k];
   store.saveData();
-  send('notices', store.data.notices);
-  if (n.banner !== false) send('banner', notice);
+  send('notices', noticesOut());
+  if (n.banner !== false) send('banner', noticeOut(notice));
 }
-ipcMain.handle('notices', () => store.data.notices || []);
-ipcMain.on('notice-remove', (_, id) => { store.data.notices = (store.data.notices || []).filter(n => n.id !== id); store.saveData(); send('notices', store.data.notices); });
+ipcMain.handle('notices', () => noticesOut());
+ipcMain.on('notice-remove', (_, id) => { store.data.notices = (store.data.notices || []).filter(n => n.id !== id); store.saveData(); send('notices', noticesOut()); });
 ipcMain.on('notices-clear', () => { store.data.notices = []; store.saveData(); send('notices', []); });
 // Pliki z telefonu, które dałoby się uruchomić (programy, skrypty, skróty…), tylko pokazujemy w folderze — klik w komunikat niczego nie uruchamia.
 const RUNNABLE = /\.(exe|com|scr|pif|msi|msix|msp|appx|appxbundle|bat|cmd|ps1|psm1|psd1|vbs|vbe|js|jse|wsf|wsh|hta|lnk|url|reg|cpl|inf|jar|chm|scf|application|appref-ms|settingcontent-ms|library-ms|iso|img|vhd|vhdx|xll|docm|xlsm|pptm|dll|sys|gadget|msc)$/i;
@@ -1127,6 +1133,7 @@ ipcMain.on('notice-open', (_, id) => {
   const n = (store.data.notices || []).find(x => x.id === id);
   if (n && n.kind === 'access') { shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility'); return; } // Mac: zgoda „Dostępność”
   if (n && n.kind === 'web') { if (webWin && !webWin.isDestroyed()) { if (webWin.isMinimized()) webWin.restore(); webWin.show(); webWin.focus(); } return; } // powiadomienie ze strony: pokaż okno Web
+  if (n && n.kind === 'app' && /^OpenBot\b/.test(n.title)) { openOpenbot(); return; }
   if (n && n.kind === 'app' && n.aumid) { execFile('explorer.exe', ['shell:AppsFolder\\' + n.aumid], () => {}); return; } // otwórz program, od którego było powiadomienie
   if (n && n.kind === 'agent' && /^OpenBot/.test(n.title)) { openOpenbot(); return; }
   if (!n || !n.path || !fs.existsSync(n.path)) return;
@@ -1141,7 +1148,11 @@ endpoint.on('agent', d => onAgent(d));
 // OpenBot (lib/openbot.js): agenci tej aplikacji działający na Claude, tylko po włączeniu
 const openbot = new (require('./lib/openbot').OpenBot)();
 openbot.on('agent', d => onAgent(d));
-const configureOpenbot = () => { if (S().openbotAgents && S().agentsEnabled) openbot.start(); else openbot.stop(); };
+const configureOpenbot = () => {
+  if (!S().openbotAgents || !S().agentsEnabled) return openbot.stop();
+  openbot.start();
+  if (!noticeIcons().openbot && fs.existsSync(OPENBOT_EXE)) fileIcon(OPENBOT_EXE).then(i => { if (!i.isEmpty()) noticeIcons().openbot = i.toDataURL(); }).catch(() => {});
+};
 app.whenReady().then(() => setTimeout(configureOpenbot, 4000));
 const OPENBOT_EXE = IS_MAC ? '/Applications/OpenBot.app' : path.join(process.env.LOCALAPPDATA || '', 'Programs', 'openbot', 'OpenBot.exe');
 // OpenBot zwykle już działa, a drugie uruchomienie nie wyciąga jego okna na wierzch — najpierw szukamy okna, dopiero potem start
@@ -1167,7 +1178,13 @@ function onAgent(d) {
 
 // ---------- powiadomienia innych aplikacji (WhatsApp, Discord…) na wyspie ----------
 // Opcja do włączenia (appNotifications). Pomocnik czyta je systemowym odbiornikiem powiadomień Windows; nic nie wychodzi z komputera.
-const configureToasts = () => helper.send({ c: 'toasts', on: !IS_MAC && S().appNotifications === true });
+// appNotificationsHide: okienko Windows w rogu znika, gdy to samo jest na wyspie (tylko gdy wyspę widać)
+let toastHide = null;
+const toastHideNow = () => S().appNotificationsHide === true && !!island && !island.isDestroyed() && island.isVisible();
+const configureToasts = () => { toastHide = toastHideNow(); helper.send({ c: 'toasts', on: !IS_MAC && S().appNotifications === true, hide: toastHide, skip: (S().appNotificationsIgnore || []).map(x => String(x).toLowerCase()) }); };
+helper.on('toasticon', m => {
+  try { const i = nativeImage.createFromBitmap(Buffer.from(m.px, 'base64'), { width: m.n, height: m.n }); if (!i.isEmpty()) noticeIcons()[m.aumid] = i.resize({ width: 48, height: 48, quality: 'best' }).toDataURL(); } catch (e) { logError('ikona powiadomienia', e); }
+});
 setInterval(configureToasts, 30000); // także po restarcie pomocnika
 helper.on('toast', t => {
   if (S().appNotifications !== true) return;
@@ -1969,7 +1986,7 @@ ipcMain.handle('init', async () => {
   // okładka potrafi przyjść między tą odpowiedzią a wczytaniem karty muzyki i ginęła (wyspa zostawała z nutką) — ponawiamy
   setTimeout(() => { if (sys.thumb) send('thumb', sys.thumb); }, 2000);
   return {
-  settings: S(), screen: screenInfo(), files: await filesOut(), clips: clipsOut(), notices: store.data.notices || [],
+  settings: S(), screen: screenInfo(), files: await filesOut(), clips: clipsOut(), notices: noticesOut(),
   reminders: remindersOut(), agents: agentsOut(), sys: { vol: sys.vol, mic: sys.mic, inuse: sys.inuse, media: sys.media, thumb: sys.thumb, bright: sys.bright, covered: !!sys.covered, capture: sys.capture || [], captureSince: sys.captureSince || {}, devbat: sys.devbat || [] },
   hotkeyErrors, winAccent: winAccent(), economy: eco.state,
   };
